@@ -1,0 +1,70 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { resolveThemeTokens } from '../src/theme/serverThemes.ts';
+import { formatChannelName, formatDuration, formatShortHash } from '../src/utils/format.ts';
+import { resolveEffectiveAccountId } from '../src/store/useLauncherStore.ts';
+import { bindModalEscape } from '../src/components/modals/ModalHost.tsx';
+import type { AccountState } from '../src/bridge/types.ts';
+
+test('resolveThemeTokens maps CN/Global and explicit theme overrides', () => {
+  assert.equal(resolveThemeTokens('server', 'cn').accent, '#84BDF7');
+  assert.equal(resolveThemeTokens('server', 'global').accent, '#E8D5A3');
+  assert.equal(resolveThemeTokens('azure', 'global').accent, '#84BDF7');
+  assert.equal(resolveThemeTokens('champagne', 'cn').accent, '#E8D5A3');
+});
+
+test('resolveEffectiveAccountId prefers valid selection, then default, then first usable', () => {
+  const state: AccountState = {
+    serverId: 'cn',
+    enabled: true,
+    sdkDirExists: true,
+    hasMasterKey: true,
+    isGameRunning: false,
+    defaultAccountId: 'b',
+    activeSlotId: 'a',
+    inspectionError: '',
+    activeDetected: null,
+    cachedDetected: [],
+    accounts: [
+      { id: 'a', remark: 'A', enabled: true, isDefault: false, isActiveNow: true, hasSnapshot: true, sdkUidHash: '', nickname: '', channelName: 'mobile', gameServerId: '975', roleId: '', userLoginTime: 0, expireTime: 0, isExpired: false, lastCapturedAt: '' },
+      { id: 'b', remark: 'B', enabled: true, isDefault: true, isActiveNow: false, hasSnapshot: true, sdkUidHash: '', nickname: '', channelName: 'bilibili', gameServerId: '975', roleId: '', userLoginTime: 0, expireTime: 0, isExpired: false, lastCapturedAt: '' },
+      { id: 'c', remark: 'C', enabled: true, isDefault: false, isActiveNow: false, hasSnapshot: false, sdkUidHash: '', nickname: '', channelName: '', gameServerId: '', roleId: '', userLoginTime: 0, expireTime: 0, isExpired: false, lastCapturedAt: '' },
+    ],
+  };
+
+  assert.equal(resolveEffectiveAccountId(state, 'a'), 'a');
+  assert.equal(resolveEffectiveAccountId(state, 'c'), 'b');
+  assert.equal(resolveEffectiveAccountId(state, undefined), 'b');
+  assert.equal(resolveEffectiveAccountId({ ...state, defaultAccountId: 'c' }, undefined), 'a');
+});
+
+test('bindModalEscape closes on Escape unless composing, prevented, or detached', () => {
+  let listener: ((ev: KeyboardEvent) => void) | undefined;
+  let closed = 0;
+  const fakeWindow = {
+    addEventListener: (_t: string, fn: EventListenerOrEventListenerObject) => { listener = fn as (ev: KeyboardEvent) => void; },
+    removeEventListener: () => { listener = undefined; },
+  };
+  const detach = bindModalEscape(fakeWindow as unknown as Window, () => { closed++; });
+
+  listener?.({ key: 'Escape', defaultPrevented: true, isComposing: false, preventDefault() {} } as KeyboardEvent);
+  listener?.({ key: 'Escape', defaultPrevented: false, isComposing: true, preventDefault() {} } as KeyboardEvent);
+  assert.equal(closed, 0);
+
+  let prevented = false;
+  listener?.({ key: 'Escape', defaultPrevented: false, isComposing: false, preventDefault() { prevented = true; } } as KeyboardEvent);
+  assert.equal(closed, 1);
+  assert.equal(prevented, true);
+
+  detach();
+  assert.equal(listener, undefined);
+});
+
+test('format helpers map channels, durations, and hashes cleanly', () => {
+  assert.equal(formatChannelName('mobile'), '官服手机');
+  assert.equal(formatChannelName('bilibili'), 'B站账号');
+  assert.equal(formatDuration(0), '0 分钟');
+  assert.equal(formatDuration(1800), '30 分钟');
+  assert.equal(formatDuration(5400), '1.5 小时');
+  assert.equal(formatShortHash('FD7BA1CED5DA1234'), 'FD7BA1CE');
+});

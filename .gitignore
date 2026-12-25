@@ -1,0 +1,19 @@
+# Build artifacts
+bin/
+obj/
+out/
+publish/
+.vs/
+*.user
+*.suo
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+*.tsbuildinfo
+src/Cinderella.Host/wwwroot/
+
+# Runtime artifacts
+logs/
+*.log
+*.bak
