@@ -157,3 +157,16 @@ export interface RpcEventMessage {
   event: string;
   payload: unknown;
 }
+
+export interface WebsiteIconProbeResult {
+  normalizedUrl: string;
+  suggestedName: string;
+  iconUrl: string;
+  iconPath: string;
+  source: string;
+}
+
+export interface ImportedToolIconResult {
+  iconPath: string;
+  iconUrl: string;
+}

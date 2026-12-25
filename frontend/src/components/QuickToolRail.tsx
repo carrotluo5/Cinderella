@@ -142,7 +142,7 @@ function ToolRailIcon({ tool }: { tool: QuickTool }) {
         src={tool.customIconUrl}
         alt={tool.name}
         onError={() => setImgErr(true)}
-        className="h-5 w-5 rounded-[4px] object-contain transition-transform group-hover:scale-110"
+        className="h-5 w-5 rounded-[6px] object-contain transition-transform group-hover:scale-110"
       />
     );
   }
@@ -162,7 +162,7 @@ function ToolRailIcon({ tool }: { tool: QuickTool }) {
     default: {
       const ch = tool.name.trim()[0]?.toUpperCase();
       return ch ? (
-        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white/18 text-[11px] font-bold text-white transition-transform group-hover:scale-110">
+        <span className="flex h-5 w-5 items-center justify-center rounded-[6px] bg-gradient-to-br from-sky-400/80 to-teal-400/80 text-[11px] font-bold text-slate-950 transition-transform group-hover:scale-110">
           {ch}
         </span>
       ) : (

@@ -213,4 +213,19 @@ namespace Cinderella.Core.Models
         public string CustomIconUrl { get; set; } = "";
         public string ServerId { get; set; } = "";
     }
+
+    public sealed class WebsiteIconProbeDto
+    {
+        public string NormalizedUrl { get; set; } = "";
+        public string SuggestedName { get; set; } = "";
+        public string IconUrl { get; set; } = "";
+        public string IconPath { get; set; } = "";
+        public string Source { get; set; } = "none";
+    }
+
+    public sealed class ImportedToolIconDto
+    {
+        public string IconPath { get; set; } = "";
+        public string IconUrl { get; set; } = "";
+    }
 }

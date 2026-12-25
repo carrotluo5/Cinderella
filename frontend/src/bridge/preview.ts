@@ -103,15 +103,89 @@ export async function handlePreviewRpc(method: string, params?: Record<string, u
     return previewSettings;
   }
   if (method === 'tools.list') return previewTools;
+  if (method === 'tools.probeWebsite') {
+    const raw = String(params?.url ?? '').trim();
+    const normalizedUrl = raw.includes('://') ? raw : `https://${raw}`;
+    let host = raw;
+    try { host = new URL(normalizedUrl).hostname.replace(/^www\./i, ''); } catch { /* ignore */ }
+    return { normalizedUrl, suggestedName: host, iconUrl: '', iconPath: '', source: 'none' };
+  }
+  if (method === 'tools.pickAndImportIcon') return null;
+  if (method === 'tools.add') {
+    const raw = String(params?.url ?? '').trim();
+    const url = raw.includes('://') ? raw : `https://${raw}`;
+    const entry: QuickTool = {
+      id: `tool-${Date.now().toString(36)}`,
+      name: String(params?.name ?? raw).trim(),
+      url,
+      builtIn: false,
+      visible: true,
+      iconKey: 'link',
+      customIconUrl: '',
+      serverId: String(params?.serverId ?? ''),
+    };
+    previewTools = [...previewTools, entry];
+    return previewTools;
+  }
+  if (method === 'tools.setVisible') {
+    const id = String(params?.id ?? '');
+    const visible = Boolean(params?.visible);
+    const insertIndex = typeof params?.insertIndex === 'number' ? params.insertIndex : undefined;
+    const serverId = String(params?.serverId ?? '');
+    const target = previewTools.find((t) => t.id === id);
+    if (target) {
+      target.visible = visible;
+      if (visible && insertIndex !== undefined) {
+        const rest = previewTools.filter((t) => t.id !== id);
+        const peers = rest.filter((t) => t.visible && (!serverId || !t.serverId || t.serverId === serverId));
+        if (peers.length === 0) {
+          previewTools = [...rest, target];
+        } else {
+          const slot = Math.max(0, Math.min(peers.length, insertIndex));
+          if (slot === peers.length) {
+            const afterIdx = rest.indexOf(peers[peers.length - 1]) + 1;
+            rest.splice(afterIdx, 0, target);
+          } else {
+            const beforeIdx = rest.indexOf(peers[slot]);
+            rest.splice(beforeIdx, 0, target);
+          }
+          previewTools = rest;
+        }
+      }
+    }
+    return [...previewTools];
+  }
+  if (method === 'tools.delete') {
+    const id = String(params?.id ?? '');
+    previewTools = previewTools.filter((t) => t.id !== id || t.builtIn);
+    return previewTools;
+  }
+  if (method === 'tools.refreshIcon') return previewTools;
+  if (method === 'tools.reset') {
+    const serverId = String(params?.serverId ?? '');
+    previewTools = previewTools.map((t) =>
+      t.builtIn && (!serverId || !t.serverId || t.serverId === serverId) ? { ...t, visible: true } : t,
+    );
+    return previewTools;
+  }
   if (method === 'tools.reorder') {
     const ids = (params?.orderedIds as string[]) ?? [];
-    const map = new Map(previewTools.map((t) => [t.id, t]));
-    const next: QuickTool[] = [];
+    const byId = new Map(previewTools.map((t) => [t.id, t]));
+    const orderedSubset: QuickTool[] = [];
+    const subsetSet = new Set<string>();
     for (const id of ids) {
-      const item = map.get(id);
-      if (item) { next.push(item); map.delete(id); }
+      const item = byId.get(id);
+      if (item && !subsetSet.has(id)) {
+        subsetSet.add(id);
+        orderedSubset.push(item);
+      }
     }
-    previewTools = [...next, ...map.values()];
+    const next = [...previewTools];
+    let idx = 0;
+    for (let i = 0; i < next.length && idx < orderedSubset.length; i++) {
+      if (subsetSet.has(next[i].id)) next[i] = orderedSubset[idx++];
+    }
+    previewTools = next;
     return previewTools;
   }
   if (method === 'notices.getTemplate') {

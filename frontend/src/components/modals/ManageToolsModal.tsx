@@ -1,211 +1,942 @@
-import { useEffect, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { Eye, EyeOff, GripVertical, Plus, RotateCcw, Trash2 } from 'lucide-react';
-import { rpc } from '../../bridge/client';
-import type { QuickTool } from '../../bridge/types';
+import {
+  BookOpen,
+  Check,
+  Compass,
+  ImagePlus,
+  Loader2,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  ShoppingBag,
+  Sparkles,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { isWebView2, rpc } from '../../bridge/client';
+import type { ImportedToolIconResult, QuickTool, WebsiteIconProbeResult } from '../../bridge/types';
 import { useLauncherStore } from '../../store/useLauncherStore';
 import { ModalShell } from './ModalShell';
 
-interface DragState {
-  id: string;
-  name: string;
+interface ToolDragSession {
+  source: 'left' | 'right';
+  tool: QuickTool;
+  pointerId: number;
+  captureTarget: HTMLElement;
+  startX: number;
+  startY: number;
   x: number;
   y: number;
+  active: boolean;
+}
+
+function extractHostname(url: string): string {
+  try {
+    return new URL(url.includes('://') ? url : `https://${url}`).hostname.replace(/^www\./i, '');
+  } catch {
+    return url;
+  }
 }
 
 export function ManageToolsModal() {
+  const servers = useLauncherStore((s) => s.servers);
+  const selectedServerId = useLauncherStore((s) => s.selectedServerId);
   const tools = useLauncherStore((s) => s.tools);
   const loadTools = useLauncherStore((s) => s.loadTools);
   const pushToast = useLauncherStore((s) => s.pushToast);
   const closeModal = useLauncherStore((s) => s.closeModal);
 
-  const [name, setName] = useState('');
-  const [url, setUrl] = useState('');
-  const [drag, setDrag] = useState<DragState | null>(null);
-  const [order, setOrder] = useState<QuickTool[]>(tools);
+  const activeServer = servers.find((s) => s.serverId === selectedServerId);
 
-  useEffect(() => {
-    setOrder(tools);
-  }, [tools]);
+  const inScope = useCallback(
+    (t: QuickTool) => !t.serverId || t.serverId === selectedServerId,
+    [selectedServerId],
+  );
 
-  const showError = (err: unknown) =>
-    pushToast('error', err instanceof Error ? err.message : String(err));
+  const activeTools = useMemo(
+    () => tools.filter((t) => t.visible && inScope(t)),
+    [tools, inScope],
+  );
+  const builtInTools = useMemo(
+    () => tools.filter((t) => t.builtIn && inScope(t)),
+    [tools, inScope],
+  );
+  const customTools = useMemo(
+    () => tools.filter((t) => !t.builtIn && inScope(t)),
+    [tools, inScope],
+  );
 
-  const handleAdd = async () => {
-    if (!name.trim() || !url.trim()) return;
+  const [drag, setDrag] = useState<ToolDragSession | null>(null);
+  const [insertSlot, setInsertSlot] = useState<number | null>(null);
+  const [overLeftDock, setOverLeftDock] = useState(false);
+
+  const [urlInput, setUrlInput] = useState('');
+  const [nameInput, setNameInput] = useState('');
+  const [probing, setProbing] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [refreshingId, setRefreshingId] = useState<string | null>(null);
+  const [localIconPath, setLocalIconPath] = useState('');
+  const [preFetchedIconPath, setPreFetchedIconPath] = useState('');
+  const [previewIconUrl, setPreviewIconUrl] = useState('');
+  const [statusNote, setStatusNote] = useState('');
+
+  const leftDockRef = useRef<HTMLDivElement | null>(null);
+  const leftItemRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const dragRef = useRef<ToolDragSession | null>(null);
+  const activeToolsRef = useRef(activeTools);
+  activeToolsRef.current = activeTools;
+  const serverIdRef = useRef(selectedServerId);
+  serverIdRef.current = selectedServerId;
+  const probeSeqRef = useRef(0);
+  const lastProbedUrlRef = useRef('');
+  const localIconRef = useRef('');
+  localIconRef.current = localIconPath;
+
+  const useNativeAssets = isWebView2();
+
+  const showError = useCallback(
+    (err: unknown) => pushToast('error', err instanceof Error ? err.message : String(err)),
+    [pushToast],
+  );
+
+  const removeTool = useCallback(
+    async (tool: QuickTool) => {
+      try {
+        if (tool.builtIn) {
+          await rpc('tools.setVisible', { id: tool.id, visible: false });
+        } else {
+          await rpc('tools.delete', { id: tool.id });
+        }
+        await loadTools();
+      } catch (err) {
+        showError(err);
+      }
+    },
+    [loadTools, showError],
+  );
+
+  const addBuiltInTool = useCallback(
+    async (toolId: string, slot?: number) => {
+      try {
+        await rpc('tools.setVisible', {
+          id: toolId,
+          visible: true,
+          serverId: serverIdRef.current,
+          ...(slot !== undefined ? { insertIndex: slot } : {}),
+        });
+        await loadTools();
+      } catch (err) {
+        showError(err);
+      }
+    },
+    [loadTools, showError],
+  );
+
+  const reorderActiveTools = useCallback(
+    async (orderedIds: string[]) => {
+      try {
+        await rpc('tools.reorder', { orderedIds });
+        await loadTools();
+      } catch (err) {
+        showError(err);
+      }
+    },
+    [loadTools, showError],
+  );
+
+  const handleReset = async () => {
     try {
-      await rpc('tools.add', { name: name.trim(), url: url.trim() });
-      setName('');
-      setUrl('');
+      await rpc('tools.reset', { serverId: selectedServerId });
       await loadTools();
-      pushToast('success', '已添加快捷工具。');
+      pushToast('info', '已恢复当前区服默认工具与顺位。');
     } catch (err) {
       showError(err);
     }
   };
 
-  const startDrag = (tool: QuickTool, ev: ReactPointerEvent<HTMLButtonElement>) => {
-    ev.preventDefault();
-    const clamp = (x: number, y: number) => ({
-      x: Math.min(Math.max(x, 128), 1252 - 180),
-      y: Math.min(Math.max(y, 24), 716 - 42),
-    });
-    const init = clamp(ev.clientX + 10, ev.clientY - 16);
-    setDrag({ id: tool.id, name: tool.name, ...init });
+  const evaluateDropZone = (clientX: number, clientY: number) => {
+    const dockEl = leftDockRef.current;
+    if (!dockEl) return { inDock: false, slot: null as number | null };
 
-    let latestOrder = order;
-    const onMove = (e: PointerEvent) => {
-      const pos = clamp(e.clientX + 10, e.clientY - 16);
-      setDrag({ id: tool.id, name: tool.name, ...pos });
-      const el = document.elementFromPoint(e.clientX, e.clientY);
-      const row = el?.closest('[data-tool-row-id]') as HTMLElement | null;
-      const hoverId = row?.dataset.toolRowId;
-      if (hoverId && hoverId !== tool.id) {
-        setOrder((prev) => {
-          const from = prev.findIndex((t) => t.id === tool.id);
-          const to = prev.findIndex((t) => t.id === hoverId);
-          if (from < 0 || to < 0 || from === to) return prev;
-          const copy = [...prev];
-          const [moved] = copy.splice(from, 1);
-          copy.splice(to, 0, moved);
-          latestOrder = copy;
-          return copy;
-        });
+    const rect = dockEl.getBoundingClientRect();
+    const inDock =
+      clientX >= rect.left - 16 &&
+      clientX <= rect.right + 16 &&
+      clientY >= rect.top - 12 &&
+      clientY <= rect.bottom + 12;
+
+    if (!inDock) return { inDock: false, slot: null as number | null };
+
+    const list = activeToolsRef.current;
+    let slot = list.length;
+    for (let i = 0; i < list.length; i++) {
+      const el = leftItemRefs.current[list[i].id];
+      if (!el) continue;
+      const itemRect = el.getBoundingClientRect();
+      if (clientY < itemRect.top + itemRect.height / 2) {
+        slot = i;
+        break;
+      }
+    }
+
+    return { inDock: true, slot };
+  };
+
+  useEffect(() => {
+    const clearDrag = () => {
+      const cur = dragRef.current;
+      if (!cur) return;
+      dragRef.current = null;
+      try {
+        if (cur.captureTarget.hasPointerCapture(cur.pointerId)) {
+          cur.captureTarget.releasePointerCapture(cur.pointerId);
+        }
+      } catch {
+        // Ignore release errors from detached nodes or synthetic events.
+      }
+      setDrag(null);
+      setOverLeftDock(false);
+      setInsertSlot(null);
+    };
+
+    const handlePointerMove = (e: PointerEvent) => {
+      const cur = dragRef.current;
+      if (cur?.pointerId !== e.pointerId) return;
+
+      const movedEnough =
+        cur.active || Math.hypot(e.clientX - cur.startX, e.clientY - cur.startY) >= 5;
+
+      const updated: ToolDragSession = {
+        ...cur,
+        x: e.clientX,
+        y: e.clientY,
+        active: movedEnough,
+      };
+      dragRef.current = updated;
+
+      if (!movedEnough) return;
+
+      setDrag(updated);
+      const { inDock, slot } = evaluateDropZone(e.clientX, e.clientY);
+      setOverLeftDock(inDock);
+      setInsertSlot(slot);
+    };
+
+    const finishDrag = async (e: PointerEvent) => {
+      const cur = dragRef.current;
+      if (cur?.pointerId !== e.pointerId) return;
+      clearDrag();
+
+      if (!cur.active) return;
+
+      const { inDock, slot } = evaluateDropZone(e.clientX, e.clientY);
+      const currentTools = activeToolsRef.current;
+
+      if (cur.source === 'left') {
+        if (!inDock) {
+          await removeTool(cur.tool);
+          return;
+        }
+
+        const fromIdx = currentTools.findIndex((t) => t.id === cur.tool.id);
+        if (fromIdx < 0 || slot === null) return;
+
+        let targetIdx = slot;
+        if (fromIdx < targetIdx) targetIdx -= 1;
+        targetIdx = Math.max(0, Math.min(currentTools.length - 1, targetIdx));
+        if (targetIdx !== fromIdx) {
+          const copy = [...currentTools];
+          const [moved] = copy.splice(fromIdx, 1);
+          copy.splice(targetIdx, 0, moved);
+          await reorderActiveTools(copy.map((t) => t.id));
+        }
+        return;
+      }
+
+      if (!inDock || slot === null) return;
+      if (cur.tool.builtIn) {
+        await addBuiltInTool(cur.tool.id, slot);
       }
     };
 
-    const onUp = () => {
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
-      setDrag(null);
-      void rpc('tools.reorder', { orderedIds: latestOrder.map((t) => t.id) })
-        .then(() => loadTools())
-        .catch(showError);
+    const onPointerUp = (e: PointerEvent) => {
+      void finishDrag(e);
     };
 
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
+    const handlePointerCancel = (e: PointerEvent) => {
+      if (dragRef.current?.pointerId === e.pointerId) clearDrag();
+    };
+
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', handlePointerCancel);
+    window.addEventListener('lostpointercapture', handlePointerCancel);
+    window.addEventListener('blur', clearDrag);
+
+    return () => {
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', handlePointerCancel);
+      window.removeEventListener('lostpointercapture', handlePointerCancel);
+      window.removeEventListener('blur', clearDrag);
+      clearDrag();
+    };
+  }, [addBuiltInTool, removeTool, reorderActiveTools]);
+
+  const startPointerDrag = (
+    e: ReactPointerEvent<HTMLElement>,
+    source: 'left' | 'right',
+    tool: QuickTool,
+  ) => {
+    if (e.button !== 0 || dragRef.current) return;
+    if ((e.target as HTMLElement)?.closest('[data-no-drag="true"]')) return;
+
+    e.preventDefault();
+    if (e.isTrusted) {
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore capture failures on older webviews.
+      }
+    }
+    dragRef.current = {
+      source,
+      tool,
+      pointerId: e.pointerId,
+      captureTarget: e.currentTarget,
+      startX: e.clientX,
+      startY: e.clientY,
+      x: e.clientX,
+      y: e.clientY,
+      active: false,
+    };
   };
+
+  const runProbe = async (rawUrl: string, force = false) => {
+    const trimmed = rawUrl.trim();
+    if (!trimmed) {
+      if (force) setStatusNote('请先输入网站地址。');
+      return;
+    }
+    if (!force && trimmed === lastProbedUrlRef.current) return;
+
+    const seq = ++probeSeqRef.current;
+    lastProbedUrlRef.current = trimmed;
+    setProbing(true);
+    setStatusNote('正在识别网站图标与名称...');
+
+    try {
+      const res = await rpc<WebsiteIconProbeResult>('tools.probeWebsite', { url: trimmed });
+      if (seq !== probeSeqRef.current) return;
+
+      if (res.suggestedName && !nameInput.trim()) {
+        setNameInput(res.suggestedName);
+      }
+      if (!localIconRef.current) {
+        setPreFetchedIconPath(res.iconPath || '');
+        setPreviewIconUrl(res.iconUrl || '');
+        setStatusNote(
+          res.iconUrl ? '已自动识别网站图标。' : '未检测到网站图标，添加后将显示首字图标。',
+        );
+      } else {
+        setStatusNote('已选择本地图标；已识别并保留当前名称。');
+      }
+    } catch (err) {
+      if (seq !== probeSeqRef.current) return;
+      setStatusNote(err instanceof Error ? err.message : '网站图标识别失败');
+    } finally {
+      if (seq === probeSeqRef.current) {
+        setProbing(false);
+      }
+    }
+  };
+
+  const handlePickLocalIcon = async () => {
+    if (!useNativeAssets) return;
+    try {
+      const imported = await rpc<ImportedToolIconResult | null>('tools.pickAndImportIcon');
+      if (!imported) return;
+      setLocalIconPath(imported.iconPath);
+      setPreFetchedIconPath('');
+      setPreviewIconUrl(imported.iconUrl);
+      setStatusNote('已选择本地图标。');
+    } catch (err) {
+      showError(err);
+    }
+  };
+
+  const handleClearLocalIcon = () => {
+    setLocalIconPath('');
+    setPreFetchedIconPath('');
+    setPreviewIconUrl('');
+    setStatusNote('');
+    if (urlInput.trim().includes('.')) {
+      void runProbe(urlInput, true);
+    }
+  };
+
+  const handleAddCustomSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (submitting) return;
+
+    const url = urlInput.trim();
+    const fallbackName = extractHostname(url);
+    const name = (nameInput.trim() || fallbackName).trim();
+    if (!url || !name) {
+      pushToast('error', '请填写工具名称和网站地址。');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      await rpc('tools.add', {
+        name,
+        url,
+        serverId: selectedServerId,
+        ...(localIconPath ? { localIconPath } : {}),
+        ...(!localIconPath && preFetchedIconPath ? { preFetchedIconPath } : {}),
+      });
+      await loadTools();
+      probeSeqRef.current += 1;
+      lastProbedUrlRef.current = '';
+      setUrlInput('');
+      setNameInput('');
+      setLocalIconPath('');
+      setPreFetchedIconPath('');
+      setPreviewIconUrl('');
+      setStatusNote('');
+      pushToast('success', '已添加自定义快捷工具。');
+    } catch (err) {
+      showError(err);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleRefreshCustomIcon = async (toolId: string) => {
+    if (refreshingId) return;
+    setRefreshingId(toolId);
+    try {
+      await rpc('tools.refreshIcon', { id: toolId });
+      await loadTools();
+      pushToast('info', '已完成图标重新识别。');
+    } catch (err) {
+      showError(err);
+    } finally {
+      setRefreshingId(null);
+    }
+  };
+
+  const isDraggingActive = Boolean(drag?.active);
+  const isRemovingFromLeft = Boolean(drag?.active && drag.source === 'left' && !overLeftDock);
 
   return (
     <ModalShell
-      title="管理快捷工具栏"
-      subtitle="按住左侧手柄拖动排序，支持隐藏内置链接或添加自定义网页快捷方式"
-      widthClass="w-[640px]"
+      title="管理与排序快捷工具"
+      subtitle="左侧工具栏可拖拽排序或拖离移除；右侧可添加内置站点或自定义工具网站"
+      widthClass="w-[840px]"
       onClose={closeModal}
-      footer={
-        <div className="flex w-full items-center justify-between">
-          <button
-            type="button"
-            onClick={() => void rpc('tools.reset').then(() => loadTools()).then(() => pushToast('info', '已重置默认快捷工具。')).catch(showError)}
-            className="flex items-center gap-1.5 rounded-lg border border-white/12 px-3 py-1.5 text-xs text-zinc-300 hover:bg-white/10"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            <span>恢复默认</span>
-          </button>
-          <button
-            type="button"
-            onClick={closeModal}
-            className="rounded-lg bg-white/10 px-4 py-1.5 text-xs font-medium text-white hover:bg-white/20"
-          >
-            完成
-          </button>
-        </div>
-      }
     >
-      <div className="flex flex-col gap-4">
-        <div className="flex items-center gap-2">
-          <input
-            type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="名称（如：白银城地图）"
-            className="w-40 rounded-xl border border-white/15 bg-black/40 px-3 py-2 text-xs text-white outline-none focus:border-white/35"
-          />
-          <input
-            type="text"
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter') void handleAdd(); }}
-            placeholder="https://..."
-            className="font-mono-tech flex-1 rounded-xl border border-white/15 bg-black/40 px-3 py-2 text-xs text-white outline-none focus:border-white/35"
-          />
-          <button
-            type="button"
-            onClick={() => void handleAdd()}
-            className="flex items-center gap-1 rounded-xl px-3.5 py-2 text-xs font-semibold"
-            style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-fg)' }}
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span>添加</span>
-          </button>
-        </div>
+      <div className="flex min-h-[430px] gap-4">
+        {/* Left Vertical Tool Dock */}
+        <section className="flex w-[92px] shrink-0 flex-col items-center gap-2.5">
+          <div className="flex w-full items-center justify-between px-1.5">
+            <span
+              className="font-mono-tech rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-bold text-zinc-200"
+              title={`当前显示 ${activeTools.length} 个快捷工具`}
+            >
+              {activeTools.length}
+            </span>
+            <button
+              type="button"
+              data-testid="tools-reset-btn"
+              onClick={() => void handleReset()}
+              className="flex h-6 w-6 items-center justify-center rounded-[7px] bg-white/[0.08] text-zinc-300 transition hover:bg-white/16 hover:text-white"
+              title="恢复默认工具与顺位"
+            >
+              <RotateCcw className="h-3 w-3" />
+            </button>
+          </div>
 
-        <div className="flex flex-col gap-2">
-          {order.map((tool) => (
+          <div
+            ref={leftDockRef}
+            data-testid="tools-left-dock"
+            className={`relative flex w-full flex-1 flex-col items-center gap-2.5 overflow-y-auto rounded-[16px] p-2.5 transition ${
+              overLeftDock && isDraggingActive
+                ? 'bg-white/[0.11] ring-2 ring-[var(--accent)]'
+                : 'bg-white/[0.05]'
+            }`}
+          >
+            {activeTools.length === 0 ? (
+              <div className="flex flex-1 items-center justify-center rounded-[12px] border border-dashed border-white/15 p-1.5">
+                <Plus className="h-5 w-5 text-zinc-500" />
+              </div>
+            ) : (
+              <>
+                {activeTools.map((tool, idx) => {
+                  const isDraggingThis =
+                    isDraggingActive && drag?.source === 'left' && drag.tool.id === tool.id;
+                  const showBefore = isDraggingActive && overLeftDock && insertSlot === idx;
+
+                  return (
+                    <div
+                      key={tool.id}
+                      ref={(el) => {
+                        leftItemRefs.current[tool.id] = el;
+                      }}
+                      data-testid={`tool-dock-item-${tool.id}`}
+                      onPointerDown={(e) => startPointerDrag(e, 'left', tool)}
+                      title={`${tool.name}（上下拖拽排序，拖出移除）`}
+                      className={`group relative flex h-[52px] w-[52px] shrink-0 cursor-grab select-none touch-none items-center justify-center rounded-[13px] bg-white/[0.09] transition hover:bg-white/[0.16] active:cursor-grabbing ${
+                        isDraggingThis ? 'scale-90 opacity-35' : ''
+                      }`}
+                    >
+                      {showBefore && (
+                        <div
+                          className="pointer-events-none absolute -top-1.5 inset-x-0 h-[3px] rounded-full shadow"
+                          style={{ backgroundColor: 'var(--accent)' }}
+                        />
+                      )}
+
+                      <ToolThumb tool={tool} size="dock" />
+
+                      <span className="pointer-events-none absolute -bottom-1 right-0 max-w-[48px] truncate rounded-full bg-[#24252c] px-1.5 py-px text-[9px] font-semibold leading-tight text-zinc-200 shadow">
+                        {tool.name}
+                      </span>
+
+                      <button
+                        type="button"
+                        data-no-drag="true"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void removeTool(tool);
+                        }}
+                        title="移除此工具"
+                        className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-zinc-900/90 text-zinc-300 opacity-0 shadow transition hover:bg-red-500 hover:text-white group-hover:opacity-100"
+                      >
+                        <X className="h-2.5 w-2.5" />
+                      </button>
+                    </div>
+                  );
+                })}
+
+                {isDraggingActive && overLeftDock && insertSlot === activeTools.length && (
+                  <div
+                    className="h-[3px] w-[52px] shrink-0 rounded-full shadow"
+                    style={{ backgroundColor: 'var(--accent)' }}
+                  />
+                )}
+              </>
+            )}
+          </div>
+        </section>
+
+        {/* Right Column: Custom Tool Form + Built-in Presets + Custom Tools List */}
+        <section
+          className={`flex min-w-0 flex-1 flex-col gap-5 rounded-[14px] p-1 transition ${
+            isRemovingFromLeft ? 'bg-red-500/12 ring-2 ring-red-400/70' : ''
+          }`}
+        >
+          {isDraggingActive && drag?.source === 'left' && (
             <div
-              key={tool.id}
-              data-tool-row-id={tool.id}
-              className={`flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5 text-xs ${
-                drag?.id === tool.id ? 'opacity-40' : ''
+              className={`flex items-center justify-center gap-2 rounded-[10px] px-3 py-2 text-xs font-medium transition ${
+                isRemovingFromLeft
+                  ? 'bg-red-500/25 text-red-100'
+                  : 'bg-white/[0.06] text-zinc-300'
               }`}
             >
-              <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                <button
-                  type="button"
-                  onPointerDown={(e) => startDrag(tool, e)}
-                  className="cursor-grab rounded p-1 text-zinc-400 hover:bg-white/10 hover:text-white active:cursor-grabbing"
-                  title="拖动排序"
-                >
-                  <GripVertical className="h-4 w-4" />
-                </button>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <span className="truncate font-medium text-white">{tool.name}</span>
-                    {tool.builtIn && (
-                      <span className="shrink-0 rounded bg-white/10 px-1.5 py-px text-[10px] text-zinc-300">
-                        {tool.serverId === 'cn' ? '国服' : tool.serverId === 'global' ? '国际服' : '全局'}
-                      </span>
-                    )}
-                  </div>
-                  <div className="font-mono-tech truncate text-[10px] text-zinc-400">{tool.url}</div>
-                </div>
+              <Trash2 className="h-3.5 w-3.5" />
+              <span>
+                {isRemovingFromLeft
+                  ? '松开即可从右侧工具栏移除'
+                  : '在左侧栏内移动排序，或拖离左侧栏松开以移除'}
+              </span>
+            </div>
+          )}
+
+          {/* Add Custom Tool Card */}
+          <form
+            onSubmit={(e) => void handleAddCustomSubmit(e)}
+            className="flex flex-col gap-2.5 rounded-[12px] bg-white/[0.045] p-3.5"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span
+                  className="h-3 w-1 rounded-full"
+                  style={{ backgroundColor: 'var(--accent)' }}
+                />
+                <h3 className="text-xs font-bold tracking-wider text-zinc-200">
+                  添加自定义网站工具
+                </h3>
               </div>
-              <div className="flex items-center gap-1">
+              {activeServer && (
+                <span className="rounded-full bg-white/[0.08] px-2 py-0.5 text-[11px] text-zinc-300">
+                  当前区服：{activeServer.displayName}
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-start gap-3">
+              <div className="relative shrink-0">
                 <button
                   type="button"
-                  onClick={() => void rpc('tools.setVisible', { id: tool.id, visible: !tool.visible }).then(() => loadTools()).catch(showError)}
-                  className="rounded-lg p-1.5 text-zinc-300 hover:bg-white/10"
-                  title={tool.visible ? '隐藏' : '显示'}
+                  onClick={() => void handlePickLocalIcon()}
+                  disabled={!useNativeAssets}
+                  title={useNativeAssets ? '点击选择本地图标图片' : '桌面端支持选择本地图标'}
+                  className="relative flex h-[54px] w-[54px] items-center justify-center overflow-hidden rounded-[12px] bg-white/[0.08] transition hover:bg-white/[0.14] disabled:cursor-default disabled:hover:bg-white/[0.08]"
                 >
-                  {tool.visible ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5 text-zinc-500" />}
+                  <ToolThumb
+                    iconUrl={previewIconUrl}
+                    name={nameInput.trim() || extractHostname(urlInput.trim()) || '工'}
+                    size="preview"
+                  />
+                  {probing && (
+                    <div className="absolute inset-0 flex items-center justify-center bg-black/55">
+                      <Loader2 className="h-4 w-4 animate-spin text-white" />
+                    </div>
+                  )}
                 </button>
-                {!tool.builtIn && (
+                {localIconPath && (
                   <button
                     type="button"
-                    onClick={() => void rpc('tools.delete', { id: tool.id }).then(() => loadTools()).catch(showError)}
-                    className="rounded-lg p-1.5 text-zinc-400 hover:bg-red-500/20 hover:text-red-300"
-                    title="删除"
+                    onClick={handleClearLocalIcon}
+                    title="清除本地图标并恢复自动识别"
+                    className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-zinc-900 text-zinc-200 shadow hover:bg-red-500 hover:text-white"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    <X className="h-2.5 w-2.5" />
                   </button>
                 )}
               </div>
+
+              <div className="flex min-w-0 flex-1 flex-col gap-2">
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    data-testid="custom-tool-url-input"
+                    value={urlInput}
+                    onChange={(e) => setUrlInput(e.target.value)}
+                    onBlur={() => {
+                      const trimmed = urlInput.trim();
+                      if (!localIconPath && trimmed.includes('.')) {
+                        void runProbe(trimmed);
+                      }
+                    }}
+                    placeholder="网站地址，如 https://wiki.biligame.com/silverpalace/"
+                    className="h-9 min-w-0 flex-1 rounded-[8px] border border-white/10 bg-black/25 px-3 text-xs text-white placeholder:text-zinc-500 focus:border-[var(--accent)] focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    data-testid="probe-tool-icon-btn"
+                    onClick={() => void runProbe(urlInput, true)}
+                    disabled={probing || !urlInput.trim()}
+                    className="flex h-9 shrink-0 items-center gap-1.5 rounded-[8px] bg-white/[0.09] px-3 text-xs font-medium text-zinc-100 transition hover:bg-white/16 disabled:opacity-45"
+                  >
+                    {probing ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Sparkles className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} />
+                    )}
+                    <span>识别图标</span>
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    data-testid="custom-tool-name-input"
+                    value={nameInput}
+                    onChange={(e) => setNameInput(e.target.value)}
+                    placeholder="工具名称（识别成功后自动填充，可自定义）"
+                    className="h-9 min-w-0 flex-1 rounded-[8px] border border-white/10 bg-black/25 px-3 text-xs text-white placeholder:text-zinc-500 focus:border-[var(--accent)] focus:outline-none"
+                  />
+                  {useNativeAssets && (
+                    <button
+                      type="button"
+                      onClick={() => void handlePickLocalIcon()}
+                      className="flex h-9 shrink-0 items-center gap-1.5 rounded-[8px] bg-white/[0.08] px-2.5 text-xs text-zinc-200 transition hover:bg-white/16"
+                    >
+                      <ImagePlus className="h-3.5 w-3.5" />
+                      <span>本地图标</span>
+                    </button>
+                  )}
+                  <button
+                    type="submit"
+                    data-testid="add-custom-tool-btn"
+                    disabled={submitting || !urlInput.trim()}
+                    className="flex h-9 shrink-0 items-center gap-1 rounded-[8px] px-3.5 text-xs font-semibold transition hover:brightness-110 disabled:opacity-45"
+                    style={{
+                      backgroundColor: 'var(--accent)',
+                      color: 'var(--accent-fg)',
+                    }}
+                  >
+                    {submitting ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Plus className="h-3.5 w-3.5" />
+                    )}
+                    <span>添加工具</span>
+                  </button>
+                </div>
+              </div>
             </div>
-          ))}
-        </div>
+
+            {statusNote && (
+              <div data-testid="probe-status-note" className="text-[11px] text-zinc-400">
+                {statusNote}
+              </div>
+            )}
+          </form>
+
+          {/* Built-in Presets Grid */}
+          {builtInTools.length > 0 && (
+            <div className="flex flex-col gap-2.5">
+              <div className="flex items-center gap-2">
+                <span
+                  className="h-3 w-1 rounded-full"
+                  style={{ backgroundColor: 'var(--accent)' }}
+                />
+                <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-300">
+                  内置推荐网站
+                </h3>
+              </div>
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                {builtInTools.map((tool) => {
+                  const enabled = tool.visible;
+                  const canDragRight = !enabled;
+                  const isBeingDragged =
+                    isDraggingActive && drag?.source === 'right' && drag.tool.id === tool.id;
+
+                  return (
+                    <div
+                      key={tool.id}
+                      data-testid={`built-in-tool-card-${tool.id}`}
+                      onPointerDown={(e) => {
+                        if (!canDragRight) return;
+                        startPointerDrag(e, 'right', tool);
+                      }}
+                      className={`flex select-none touch-none items-center gap-3 rounded-[12px] p-3 transition ${
+                        enabled
+                          ? 'bg-white/[0.08]'
+                          : 'cursor-grab bg-white/[0.035] hover:bg-white/[0.07] active:cursor-grabbing'
+                      } ${isBeingDragged ? 'scale-[0.98] opacity-45' : ''}`}
+                      title={canDragRight ? '拖拽至左侧栏添加，或点击添加按钮' : '已在右侧工具栏展示'}
+                    >
+                      <ToolThumb tool={tool} size="card" />
+
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-[13px] font-semibold text-white">
+                          {tool.name}
+                        </div>
+                        <div className="font-mono-tech mt-0.5 truncate text-[11px] text-zinc-400">
+                          {extractHostname(tool.url)}
+                        </div>
+                      </div>
+
+                      {enabled ? (
+                        <button
+                          type="button"
+                          data-no-drag="true"
+                          onClick={() => void removeTool(tool)}
+                          className="flex shrink-0 items-center gap-1 rounded-[8px] bg-emerald-500/20 px-2.5 py-1.5 text-xs font-medium text-emerald-300 transition hover:bg-red-500/20 hover:text-red-300"
+                          title="点击从工具栏移除"
+                        >
+                          <Check className="h-3.5 w-3.5" />
+                          <span>已添加</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          data-no-drag="true"
+                          onClick={() => void addBuiltInTool(tool.id)}
+                          className="flex shrink-0 items-center gap-1 rounded-[8px] px-3 py-1.5 text-xs font-semibold transition hover:brightness-110"
+                          style={{
+                            backgroundColor: 'var(--accent)',
+                            color: 'var(--accent-fg)',
+                          }}
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                          <span>添加</span>
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Added Custom Tools Section */}
+          {customTools.length > 0 && (
+            <div className="flex flex-col gap-2.5">
+              <div className="flex items-center gap-2">
+                <span
+                  className="h-3 w-1 rounded-full"
+                  style={{ backgroundColor: 'var(--accent)' }}
+                />
+                <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-300">
+                  已添加的自定义工具
+                </h3>
+              </div>
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                {customTools.map((tool) => (
+                  <div
+                    key={tool.id}
+                    data-testid={`custom-tool-card-${tool.id}`}
+                    className="flex items-center gap-3 rounded-[12px] bg-white/[0.06] p-3"
+                  >
+                    <ToolThumb tool={tool} size="card" />
+
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-[13px] font-semibold text-white">
+                        {tool.name}
+                      </div>
+                      <div className="font-mono-tech mt-0.5 truncate text-[11px] text-zinc-400">
+                        {extractHostname(tool.url)}
+                      </div>
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => void handleRefreshCustomIcon(tool.id)}
+                        disabled={refreshingId === tool.id}
+                        title="重新识别网站图标"
+                        className="flex h-7 w-7 items-center justify-center rounded-[8px] bg-white/[0.08] text-zinc-300 transition hover:bg-white/16 hover:text-white disabled:opacity-45"
+                      >
+                        <RefreshCw
+                          className={`h-3.5 w-3.5 ${refreshingId === tool.id ? 'animate-spin' : ''}`}
+                        />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void removeTool(tool)}
+                        title="删除此自定义工具"
+                        className="flex h-7 w-7 items-center justify-center rounded-[8px] bg-white/[0.08] text-zinc-300 transition hover:bg-red-500/20 hover:text-red-300"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
       </div>
 
-      {drag && createPortal(
-        <div
-          data-testid="tools-drag-ghost"
-          className="hg-popover pointer-events-none fixed z-[90] w-44 truncate rounded-xl px-3 py-2 text-xs font-medium text-white"
-          style={{ left: drag.x, top: drag.y }}
-        >
-          {drag.name}
-        </div>,
-        document.body,
-      )}
+      {/* Floating pointer drag preview ghost portaled to document.body and clamped within Main Stage Island */}
+      {drag?.active &&
+        typeof document !== 'undefined' &&
+        (() => {
+          const minX = useNativeAssets ? 146 : 158;
+          const maxX = useNativeAssets ? 1238 : 1250;
+          const minY = useNativeAssets ? 42 : 54;
+          const maxY = useNativeAssets
+            ? isRemovingFromLeft
+              ? 674
+              : 698
+            : isRemovingFromLeft
+              ? 686
+              : 710;
+          const ghostX = Math.min(Math.max(drag.x, minX), maxX);
+          const ghostY = Math.min(Math.max(drag.y, minY), maxY);
+
+          return createPortal(
+            <div
+              data-testid="tools-drag-ghost"
+              className={`pointer-events-none fixed z-[200] flex h-[56px] w-[56px] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-[14px] bg-[#1F2129]/95 shadow-[0_14px_32px_rgba(0,0,0,0.55)] ring-2 ${
+                isRemovingFromLeft ? 'ring-red-400' : 'ring-[var(--accent)]'
+              }`}
+              style={{
+                left: ghostX,
+                top: ghostY,
+              }}
+            >
+              <ToolThumb tool={drag.tool} size="dock" />
+              {isRemovingFromLeft && (
+                <div className="absolute left-1/2 top-full mt-1.5 -translate-x-1/2 whitespace-nowrap rounded-full bg-red-500 px-2 py-0.5 text-center text-[10px] font-semibold text-white shadow">
+                  松开移除
+                </div>
+              )}
+            </div>,
+            document.body,
+          );
+        })()}
     </ModalShell>
+  );
+}
+
+function ToolThumb({
+  tool,
+  iconUrl,
+  name,
+  size,
+}: {
+  tool?: QuickTool;
+  iconUrl?: string;
+  name?: string;
+  size: 'card' | 'dock' | 'preview';
+}) {
+  const resolvedUrl = iconUrl ?? tool?.customIconUrl ?? '';
+  const resolvedName = name ?? tool?.name ?? '?';
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [resolvedUrl]);
+
+  const boxClass = size === 'preview' ? 'h-10 w-10' : 'h-9 w-9';
+
+  if (resolvedUrl && !failed) {
+    return (
+      <div
+        className={`${boxClass} flex shrink-0 items-center justify-center overflow-hidden rounded-[10px] bg-white/[0.08]`}
+      >
+        <img
+          src={resolvedUrl}
+          alt={resolvedName}
+          draggable={false}
+          onError={() => setFailed(true)}
+          className="h-7 w-7 select-none rounded-[6px] object-contain"
+        />
+      </div>
+    );
+  }
+
+  if (tool?.builtIn) {
+    switch (tool.iconKey) {
+      case 'site':
+      case 'globe-gold':
+      case 'globe-silver':
+        return (
+          <div className={`${boxClass} flex shrink-0 items-center justify-center rounded-[10px] bg-white/[0.08]`}>
+            <Compass className="h-[19px] w-[19px]" style={{ color: 'var(--accent)' }} />
+          </div>
+        );
+      case 'store':
+      case 'wallet':
+      case 'wallet-silver':
+        return (
+          <div className={`${boxClass} flex shrink-0 items-center justify-center rounded-[10px] bg-white/[0.08]`}>
+            <ShoppingBag className="h-[18px] w-[18px] text-zinc-100" />
+          </div>
+        );
+      case 'wiki':
+      case 'book':
+        return (
+          <div className={`${boxClass} flex shrink-0 items-center justify-center rounded-[10px] bg-white/[0.08]`}>
+            <BookOpen className="h-[18px] w-[18px] text-zinc-100" />
+          </div>
+        );
+    }
+  }
+
+  return (
+    <div
+      className={`${boxClass} flex shrink-0 select-none items-center justify-center rounded-[10px] bg-gradient-to-br from-sky-400/80 to-teal-400/80 text-sm font-bold text-slate-950`}
+    >
+      {(resolvedName.trim()[0] || '?').toUpperCase()}
+    </div>
   );
 }

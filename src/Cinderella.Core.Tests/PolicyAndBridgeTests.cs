@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Cinderella.Core.Bridge;
@@ -119,6 +120,102 @@ namespace Cinderella.Core.Tests
             Assert.Equal("", loaded.Tools.Find(t => t.Id == "sp-bwg-wiki")?.ServerId);
             Assert.Equal("wiki", loaded.Tools.Find(t => t.Id == "sp-bwg-wiki")?.IconKey);
             Assert.Equal(5, loaded.Tools.Count);
+        }
+
+        [Fact]
+        public void WebsiteIconServiceParsesHtmlAndImportsLocalIcons()
+        {
+            Assert.Equal("https://example.com/", WebsiteIconService.NormalizeHttpUrl("example.com"));
+            Assert.Equal("Hello Wiki", WebsiteIconService.ExtractTitle("<html><head><title>  Hello &nbsp;Wiki </title></head></html>"));
+
+            var html = "<link rel=\"icon\" href=\"/small.ico\" sizes=\"16x16\"><link rel=\"apple-touch-icon\" href=\"/big.png\" sizes=\"180x180\">";
+            var candidates = WebsiteIconService.ExtractIconCandidates(html, new Uri("https://example.com/page"));
+            Assert.True(candidates.Count > 0);
+            Assert.Equal("https://example.com/big.png", candidates[0].Uri.AbsoluteUri);
+
+            byte[] pngBytes = { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D };
+            Assert.Equal(".png", WebsiteIconService.DetectImageExtension(pngBytes));
+            Assert.Equal(".svg", WebsiteIconService.DetectImageExtension(System.Text.Encoding.UTF8.GetBytes("<svg xmlns='http://www.w3.org/2000/svg'></svg>")));
+
+            var srcIcon = Path.Combine(_configDir, "sample.png");
+            File.WriteAllBytes(srcIcon, pngBytes);
+            var imported = WebsiteIconService.ImportLocalIcon(srcIcon);
+            Assert.True(File.Exists(imported.IconPath));
+            Assert.True(WebsiteIconService.IsPathInsideCustomToolIconsDir(imported.IconPath));
+            Assert.StartsWith("https://toolicons.cinderella.local/", imported.IconUrl, StringComparison.Ordinal);
+        }
+
+        [Fact]
+        public async Task ToolsBridgeSupportsScopedReorderInsertCleanupAndReset()
+        {
+            byte[] pngBytes = { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D };
+            var srcIcon = Path.Combine(_configDir, "custom.png");
+            File.WriteAllBytes(srcIcon, pngBytes);
+            var imported = WebsiteIconService.ImportLocalIcon(srcIcon);
+
+            var ctx = new BridgeExecutionContext();
+            var proc = new BridgeRpcProcessor(ctx, new IBridgeMethodHandler[] { new ToolsSettingsBridgeHandler() });
+
+            // Add custom tool for CN with preFetchedIconPath at slot 0.
+            var addRes = await proc.ProcessJsonAsync(JsonSerializer.Serialize(new
+            {
+                id = "a1",
+                method = "tools.add",
+                @params = new { name = "CN Map", url = "https://map.example.com", serverId = "cn", preFetchedIconPath = imported.IconPath, insertIndex = 0 }
+            }));
+            Assert.True(addRes.Ok);
+            var cfg = ConfigStore.Load();
+            var added = Assert.Single(cfg.Tools, t => !t.BuiltIn);
+            Assert.Equal("cn", added.ServerId);
+            Assert.Equal(imported.IconPath, added.CustomIconFile);
+            Assert.Equal(added.Id, cfg.Tools[0].Id);
+
+            // Reorder subset for CN only; global built-ins stay untouched in place.
+            var glBefore = cfg.Tools.Where(t => t.ServerId == "global").Select(t => t.Id).ToArray();
+            var reorderRes = await proc.ProcessJsonAsync(JsonSerializer.Serialize(new
+            {
+                id = "a2",
+                method = "tools.reorder",
+                @params = new { orderedIds = new[] { "sp-cn-pay", "sp-cn-site", added.Id } }
+            }));
+            Assert.True(reorderRes.Ok);
+            var afterReorder = ConfigStore.Load().Tools;
+            Assert.Equal(glBefore, afterReorder.Where(t => t.ServerId == "global").Select(t => t.Id).ToArray());
+            var cnSubset = afterReorder.Where(t => t.Id == "sp-cn-pay" || t.Id == "sp-cn-site" || t.Id == added.Id).Select(t => t.Id).ToArray();
+            Assert.Equal(new[] { "sp-cn-pay", "sp-cn-site", added.Id }, cnSubset);
+
+            // Hide and re-show built-in at insertIndex 0 for CN.
+            var hideRes = await proc.ProcessJsonAsync(JsonSerializer.Serialize(new
+            {
+                id = "a3",
+                method = "tools.setVisible",
+                @params = new { id = "sp-bwg-wiki", visible = false }
+            }));
+            Assert.True(hideRes.Ok);
+            Assert.False(ConfigStore.Load().Tools.Find(t => t.Id == "sp-bwg-wiki")!.Visible);
+
+            var showRes = await proc.ProcessJsonAsync(JsonSerializer.Serialize(new
+            {
+                id = "a4",
+                method = "tools.setVisible",
+                @params = new { id = "sp-bwg-wiki", visible = true, serverId = "cn", insertIndex = 0 }
+            }));
+            Assert.True(showRes.Ok);
+            var cnVisible = ConfigStore.Load().Tools.Where(t => t.Visible && (string.IsNullOrEmpty(t.ServerId) || t.ServerId == "cn")).ToList();
+            Assert.Equal("sp-bwg-wiki", cnVisible[0].Id);
+
+            // Hide sp-cn-site, then scoped reset CN restores built-ins while preserving custom tool.
+            await proc.ProcessJsonAsync(JsonSerializer.Serialize(new { id = "a5", method = "tools.setVisible", @params = new { id = "sp-cn-site", visible = false } }));
+            var resetRes = await proc.ProcessJsonAsync(JsonSerializer.Serialize(new { id = "a6", method = "tools.reset", @params = new { serverId = "cn" } }));
+            Assert.True(resetRes.Ok);
+            var afterReset = ConfigStore.Load().Tools;
+            Assert.True(afterReset.Find(t => t.Id == "sp-cn-site")!.Visible);
+            Assert.Contains(afterReset, t => t.Id == added.Id);
+
+            // Delete custom tool cleans up unreferenced icon file.
+            var delRes = await proc.ProcessJsonAsync(JsonSerializer.Serialize(new { id = "a7", method = "tools.delete", @params = new { id = added.Id } }));
+            Assert.True(delRes.Ok);
+            Assert.False(File.Exists(imported.IconPath));
         }
     }
 }
