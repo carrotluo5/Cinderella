@@ -58,15 +58,15 @@
 }
 
 .hg-glass {
-  background-color: rgba(20, 22, 29, 0.78);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24);
+  background-color: rgba(24, 24, 28, 0.76);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
   overflow: hidden;
   isolation: isolate;
   transform: translateZ(0);
 }
 
 .hg-glass-btn {
-  background-color: rgba(20, 22, 29, 0.80);
+  background-color: rgba(24, 24, 28, 0.78);
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22);
   overflow: hidden;
   isolation: isolate;
@@ -75,7 +75,7 @@
 }
 
 .hg-glass-btn:hover:not(:disabled) {
-  background-color: rgba(44, 48, 60, 0.90);
+  background-color: rgba(50, 50, 58, 0.88);
 }
 
 .launcher-island {
@@ -104,16 +104,16 @@
 }
 
 .hg-tool-rail {
-  background-color: #2f333f;
-  box-shadow: -4px 4px 20px rgb(0 0 0 / 18%), inset 1px 0 rgb(255 255 255 / 22%);
+  background-color: #373941;
+  box-shadow: -4px 4px 20px rgb(0 0 0 / 14%), inset 1px 0 rgb(255 255 255 / 24%);
 }
 
 .hg-tool-rail > .hg-frost {
-  opacity: 0.62;
+  opacity: 0.64;
 }
 
 .hg-notices {
-  background-color: #161820;
+  background-color: #18171a;
 }
 
 .hg-notices > .hg-frost {
@@ -122,8 +122,8 @@
 
 .hg-popover {
   isolation: isolate;
-  background-color: #171921;
-  box-shadow: 0 10px 28px rgb(0 0 0 / 38%), inset 0 0 0 1px rgb(255 255 255 / 8%);
+  background-color: #19191f;
+  box-shadow: 0 10px 28px rgb(0 0 0 / 32%), inset 0 0 0 1px rgb(255 255 255 / 7%);
 }
 
 .hg-dialog {

@@ -1,9 +1,11 @@
 using System;
 using System.ComponentModel;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Media.Imaging;
 using MediaAnim = System.Windows.Media.Animation;
 using WinForms = System.Windows.Forms;
 
@@ -33,6 +35,13 @@ namespace Cinderella.Host
         public TrayMenuWindow()
         {
             InitializeComponent();
+            try
+            {
+                var iconPath = Path.Combine(AppContext.BaseDirectory, "Resources", "cinderella.ico");
+                if (File.Exists(iconPath))
+                    AppIconImage.Source = BitmapFrame.Create(new Uri(iconPath, UriKind.Absolute), BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+            }
+            catch { }
             SourceInitialized += OnSourceInitialized;
             Deactivated += (_, _) => HideMenu();
             PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) { e.Handled = true; HideMenu(); } };

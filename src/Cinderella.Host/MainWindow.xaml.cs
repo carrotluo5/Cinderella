@@ -311,6 +311,17 @@ namespace Cinderella.Host
             try
             {
                 var iconPath = Path.Combine(AppContext.BaseDirectory, "Resources", "cinderella.ico");
+                if (File.Exists(iconPath))
+                {
+                    try
+                    {
+                        Icon = Media.Imaging.BitmapFrame.Create(
+                            new Uri(iconPath, UriKind.Absolute),
+                            Media.Imaging.BitmapCreateOptions.None,
+                            Media.Imaging.BitmapCacheOption.OnLoad);
+                    }
+                    catch { }
+                }
                 Icon icon = File.Exists(iconPath) ? new Icon(iconPath) : SystemIcons.Application;
                 _trayIcon = new WinForms.NotifyIcon
                 {

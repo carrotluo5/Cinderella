@@ -94,6 +94,35 @@ namespace Cinderella.Core.Services
                 // active & announcements
                 dto.Activities = ParseNoticeList(modules, "active", preferredLang, "活动", nowMs);
                 dto.Announcements = ParseNoticeList(modules, "announcements", preferredLang, "公告", nowMs);
+
+                // socialMedia
+                if (modules.TryGetProperty("socialMedia", out var social) && social.ValueKind == JsonValueKind.Object)
+                {
+                    var socialArr = PickLang(social, preferredLang);
+                    if (socialArr?.ValueKind == JsonValueKind.Array)
+                    {
+                        foreach (var item in socialArr.Value.EnumerateArray())
+                        {
+                            if (item.ValueKind != JsonValueKind.Object) continue;
+                            var url = GetString(item, "jumpLink");
+                            if (string.IsNullOrWhiteSpace(url)) url = GetString(item, "shareUrl");
+                            var iconUrl = item.TryGetProperty("icon", out var iconObj) && iconObj.ValueKind == JsonValueKind.Object
+                                ? ToTemplateUrl(def, templateRoot, GetString(iconObj, "local"))
+                                : "";
+                            var qrUrl = item.TryGetProperty("qrcode", out var qrObj) && qrObj.ValueKind == JsonValueKind.Object
+                                ? ToTemplateUrl(def, templateRoot, GetString(qrObj, "local"))
+                                : "";
+                            if (string.IsNullOrWhiteSpace(url) && string.IsNullOrWhiteSpace(qrUrl)) continue;
+                            dto.SocialLinks.Add(new TemplateSocialItemDto
+                            {
+                                Name = GetString(item, "name").Trim(),
+                                Url = url.Trim(),
+                                IconUrl = iconUrl,
+                                QrCodeUrl = qrUrl
+                            });
+                        }
+                    }
+                }
             }
             catch (Exception ex)
             {

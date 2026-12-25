@@ -79,11 +79,7 @@
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <Canvas Grid.Column="0" Width="18" Height="18" VerticalAlignment="Center" Margin="0,0,8,0">
-                        <Ellipse Canvas.Left="2" Canvas.Top="2" Width="14" Height="14" Stroke="#FF84BDF7" StrokeThickness="1.5" Fill="#FF141D2E"/>
-                        <Polygon Points="9,4 11.8,9 9,14 6.2,9" Fill="#FF9CC4F4"/>
-                        <Ellipse Canvas.Left="7.8" Canvas.Top="7.8" Width="2.4" Height="2.4" Fill="#FFE8D5A3"/>
-                    </Canvas>
+                    <Image x:Name="AppIconImage" Grid.Column="0" Width="20" Height="20" Margin="0,0,8,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                         <TextBlock Text="Cinderella" FontSize="12.5" FontWeight="SemiBold" Foreground="#FFFFFFFF" VerticalAlignment="Center"/>
                         <TextBlock x:Name="VersionText" FontSize="10.5" Foreground="#FF9CA3AF" Margin="6,1,0,0" VerticalAlignment="Center"/>

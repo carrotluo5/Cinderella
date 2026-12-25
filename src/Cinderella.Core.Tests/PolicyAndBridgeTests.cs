@@ -97,5 +97,28 @@ namespace Cinderella.Core.Tests
             Assert.True(wrapped.Ok);
             Assert.Equal("t3", wrapped.Id);
         }
+
+        [Fact]
+        public void ConfigStoreMigratesLegacyToolKeysAndScopes()
+        {
+            var cfg = new Cinderella.Core.Models.AppConfig
+            {
+                Tools = new()
+                {
+                    new() { Id = "sp-cn-site", Name = "国服官网", Url = "https://silverpalace.leyuansu.com/", BuiltIn = true, Visible = true, IconKey = "globe-gold" },
+                    new() { Id = "sp-global-pay", Name = "国际服商店", Url = "https://store.elementagames.com/store/silver/index#/", BuiltIn = true, Visible = true, IconKey = "wallet-silver" },
+                    new() { Id = "sp-bwg-wiki", Name = "B站 Wiki", Url = "https://wiki.biligame.com/silverpalace/", BuiltIn = true, Visible = true, IconKey = "book" }
+                }
+            };
+            ConfigStore.Save(cfg);
+            var loaded = ConfigStore.Load();
+            Assert.Equal("cn", loaded.Tools.Find(t => t.Id == "sp-cn-site")?.ServerId);
+            Assert.Equal("site", loaded.Tools.Find(t => t.Id == "sp-cn-site")?.IconKey);
+            Assert.Equal("global", loaded.Tools.Find(t => t.Id == "sp-global-pay")?.ServerId);
+            Assert.Equal("store", loaded.Tools.Find(t => t.Id == "sp-global-pay")?.IconKey);
+            Assert.Equal("", loaded.Tools.Find(t => t.Id == "sp-bwg-wiki")?.ServerId);
+            Assert.Equal("wiki", loaded.Tools.Find(t => t.Id == "sp-bwg-wiki")?.IconKey);
+            Assert.Equal(5, loaded.Tools.Count);
+        }
     }
 }

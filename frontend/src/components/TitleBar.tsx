@@ -1,102 +1,152 @@
-import { Clock, Minus, ShieldCheck, Users, X } from 'lucide-react';
+import { useState } from 'react';
+import { Clock, HardDrive, Minus, RefreshCw, Settings, X } from 'lucide-react';
 import { rpc } from '../bridge/client';
 import { useLauncherStore } from '../store/useLauncherStore';
-import { FrostLayer } from './StageFrost';
 
 export function TitleBar() {
   const server = useLauncherStore((s) => s.servers.find((x) => x.serverId === s.selectedServerId));
-  const accState = useLauncherStore((s) => s.accounts[s.selectedServerId]);
+  const refreshServers = useLauncherStore((s) => s.refreshServers);
+  const loadTemplate = useLauncherStore((s) => s.loadTemplate);
+  const loadAccounts = useLauncherStore((s) => s.loadAccounts);
   const openModal = useLauncherStore((s) => s.openModal);
+  const pushToast = useLauncherStore((s) => s.pushToast);
 
-  const activeName =
-    accState?.accounts.find((a) => a.isActiveNow)?.remark ||
-    accState?.activeDetected?.nickname ||
-    (accState?.activeDetected ? '已登录（未保存）' : '未登录');
+  const [refreshing, setRefreshing] = useState(false);
 
+  const isGlobal = server?.serverId === 'global';
+  const badgeLabel = isGlobal ? '国际服' : '国服';
+  const gameTitle = isGlobal ? 'Silver Palace' : '白银之城';
   const displayVersion = server?.hotfixVersion || server?.packageVersion || '';
 
+  const handleRefresh = async () => {
+    if (!server || refreshing) return;
+    setRefreshing(true);
+    try {
+      await Promise.allSettled([
+        refreshServers(true),
+        loadTemplate(server.serverId),
+        loadAccounts(server.serverId),
+        new Promise((r) => setTimeout(r, 420)),
+      ]);
+    } catch (err) {
+      pushToast('error', err instanceof Error ? err.message : '刷新失败');
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
   return (
-    <header
-      className="relative z-20 flex h-14 shrink-0 items-center justify-between px-5"
-      onPointerDown={(e) => {
-        if ((e.target as HTMLElement).closest('button')) return;
-        void rpc('window.drag');
-      }}
-    >
-      {/* Left: Server title & version chip */}
-      <div className="flex min-w-0 items-center gap-2.5">
-        <h1 className="hg-text-shadow truncate text-[15px] font-bold tracking-wide text-white">
-          {server?.displayName ?? 'Cinderella'}
-        </h1>
-        {displayVersion && (
-          <span className="font-mono-tech rounded-full bg-black/40 px-2.5 py-0.5 text-[11px] text-zinc-200 ring-1 ring-white/12">
-            v{displayVersion}
-          </span>
-        )}
-        {server?.isInstalled && (
-          <span
-            className="flex items-center gap-1 rounded-full bg-black/40 px-2.5 py-0.5 text-[11px] ring-1 ring-white/12"
-            style={{ color: 'var(--accent)' }}
-          >
-            <ShieldCheck className="h-3 w-3" />
-            <span>{server.launchMode === 'direct' ? '直启模式' : '官方启动器'}</span>
-          </span>
+    <header className="pointer-events-none absolute inset-x-0 top-0 z-30 flex h-[60px] items-center justify-between gap-3 px-5">
+      {/* Left: compact server/version pill matching TalosLauncher GameInfoHud */}
+      <div className="pointer-events-auto min-w-0">
+        {server && (
+          <div className="hg-glass relative z-10 flex h-9 items-center gap-2 rounded-full px-3 text-xs text-zinc-100">
+            <span
+              className="shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold tracking-wide shadow"
+              style={{
+                backgroundColor: 'var(--accent)',
+                color: 'var(--accent-fg)',
+              }}
+            >
+              {badgeLabel}
+            </span>
+
+            <span className="min-w-0 max-w-[200px] truncate font-semibold text-white" title={server.displayName}>
+              {gameTitle}
+            </span>
+
+            {displayVersion ? (
+              <span className="truncate font-mono-tech text-[11px] text-zinc-200">
+                v{displayVersion}
+              </span>
+            ) : !server.isInstalled ? (
+              <button
+                type="button"
+                onClick={() => openModal('serverSettings')}
+                className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-amber-400/20 px-2 py-0.5 text-[11px] text-amber-200 transition hover:bg-amber-400/30"
+                title="点击绑定游戏目录"
+              >
+                <HardDrive className="h-3 w-3" />
+                <span>未绑定目录</span>
+              </button>
+            ) : null}
+
+            {server.isInstalled && (
+              <span
+                className="shrink-0 rounded-full bg-white/[0.08] px-2 py-0.5 text-[11px] text-zinc-200"
+                title={server.launchMode === 'direct' ? '通过共享内存直启协议启动' : '唤起官方启动器启动'}
+              >
+                {server.launchMode === 'direct' ? '直启' : '官启'}
+              </span>
+            )}
+
+            <button
+              type="button"
+              disabled={refreshing}
+              onClick={() => void handleRefresh()}
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-zinc-200 transition hover:bg-white/16 hover:text-white disabled:opacity-60"
+              title="重新扫描客户端并刷新公告与账号状态"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+            </button>
+          </div>
         )}
       </div>
 
-      {/* Right: Account pill, playtime pill, window controls */}
-      <div className="flex items-center gap-2">
-        {server && (
-          <>
-            <button
-              type="button"
-              data-testid="title-account-pill"
-              onClick={() => openModal('accounts')}
-              className="hg-glass-btn relative flex h-9 items-center gap-2 rounded-full px-3.5 text-xs text-zinc-100 ring-1 ring-white/10"
-              title="打开多账号管理"
-            >
-              <FrostLayer />
-              <Users className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} />
-              <span className="max-w-[130px] truncate">{activeName}</span>
-              {accState && accState.cachedDetected.length > 0 && (
-                <span className="font-mono-tech rounded-full bg-white/14 px-1.5 py-px text-[10px] text-amber-200">
-                  +{accState.cachedDetected.length}
-                </span>
-              )}
-            </button>
+      {/* Draggable center region */}
+      <div
+        className="pointer-events-auto h-full min-w-12 flex-1 cursor-default"
+        onMouseDown={(e) => {
+          if (e.button === 0) void rpc('window.drag');
+        }}
+      />
 
-            <button
-              type="button"
-              data-testid="playtime-pill"
-              onClick={() => openModal('playtime')}
-              className="hg-glass-btn relative flex h-9 items-center gap-1.5 rounded-full px-3.5 text-xs text-zinc-100 ring-1 ring-white/10"
-              title="查看游玩时长统计"
-            >
-              <FrostLayer />
-              <Clock className="h-3.5 w-3.5 text-zinc-300" />
-              <span className="font-mono-tech">{server.totalPlaytimeHours.toFixed(1)}h</span>
-            </button>
-          </>
+      {/* Right: playtime pill and 3 equal-level circular buttons */}
+      <div className="pointer-events-auto flex shrink-0 items-center gap-2">
+        {server && (
+          <button
+            type="button"
+            data-testid="playtime-pill"
+            onClick={() => openModal('playtime')}
+            className="hg-glass-btn flex h-9 items-center gap-2 rounded-full px-3.5 text-xs font-medium text-white shadow-lg"
+            title="查看游玩时长统计"
+          >
+            <Clock className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--accent)' }} />
+            <span className="whitespace-nowrap font-mono-tech">
+              {server.totalPlaytimeHours.toFixed(1)}h
+            </span>
+          </button>
         )}
 
-        <div className="ml-1 flex items-center gap-1">
-          <button
-            type="button"
-            aria-label="最小化"
-            onClick={() => void rpc('window.minimize')}
-            className="flex h-8 w-8 items-center justify-center rounded-full bg-black/30 text-zinc-200 transition hover:bg-white/15 hover:text-white"
-          >
-            <Minus className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            aria-label="关闭"
-            onClick={() => void rpc('window.close')}
-            className="flex h-8 w-8 items-center justify-center rounded-full bg-black/30 text-zinc-200 transition hover:bg-red-500/80 hover:text-white"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+        <button
+          type="button"
+          data-testid="title-settings-btn"
+          onClick={() => openModal('globalSettings', 'general')}
+          className="hg-glass-btn flex h-9 w-9 items-center justify-center rounded-full text-zinc-100 shadow-lg"
+          title="全局设置"
+        >
+          <Settings className="h-4 w-4" />
+        </button>
+
+        <button
+          type="button"
+          aria-label="最小化"
+          onClick={() => void rpc('window.minimize')}
+          className="hg-glass-btn flex h-9 w-9 items-center justify-center rounded-full text-zinc-100 shadow-lg"
+          title="最小化"
+        >
+          <Minus className="h-4 w-4" />
+        </button>
+
+        <button
+          type="button"
+          aria-label="关闭"
+          onClick={() => void rpc('window.close')}
+          className="hg-glass-btn flex h-9 w-9 items-center justify-center rounded-full text-zinc-100 shadow-lg hover:!bg-red-500/85 hover:text-white"
+          title="关闭"
+        >
+          <X className="h-4 w-4" />
+        </button>
       </div>
     </header>
   );

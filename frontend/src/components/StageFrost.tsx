@@ -18,6 +18,10 @@ export function useFrostSource(cover: string, video: string, lowResource: boolea
   return stage;
 }
 
+export function useFrostRefresh() {
+  return useContext(FrostContext)?.repaint;
+}
+
 export function FrostLayer() {
   const frost = useContext(FrostContext);
   const ref = useRef<HTMLCanvasElement>(null);

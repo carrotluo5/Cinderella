@@ -156,7 +156,8 @@ namespace Cinderella.Core.Bridge.Handlers
                 BuiltIn = t.BuiltIn,
                 Visible = t.Visible,
                 IconKey = t.IconKey,
-                CustomIconUrl = ""
+                CustomIconUrl = "",
+                ServerId = t.ServerId
             }).ToList();
     }
 }

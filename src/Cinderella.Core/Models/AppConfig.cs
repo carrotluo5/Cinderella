@@ -65,6 +65,7 @@ namespace Cinderella.Core.Models
         public bool Visible { get; set; } = true;
         public string IconKey { get; set; } = "";
         public string CustomIconFile { get; set; } = "";
+        public string ServerId { get; set; } = "";
     }
 
     public sealed class ServerSummaryDto
@@ -165,6 +166,14 @@ namespace Cinderella.Core.Models
         public string Kind { get; set; } = "";
     }
 
+    public sealed class TemplateSocialItemDto
+    {
+        public string Name { get; set; } = "";
+        public string Url { get; set; } = "";
+        public string IconUrl { get; set; } = "";
+        public string QrCodeUrl { get; set; } = "";
+    }
+
     public sealed class ServerTemplateDto
     {
         public string ServerId { get; set; } = "";
@@ -174,6 +183,7 @@ namespace Cinderella.Core.Models
         public List<TemplateCarouselItemDto> Carousel { get; set; } = new();
         public List<TemplateNoticeItemDto> Activities { get; set; } = new();
         public List<TemplateNoticeItemDto> Announcements { get; set; } = new();
+        public List<TemplateSocialItemDto> SocialLinks { get; set; } = new();
     }
 
     public sealed class DailyPlaytimePointDto
@@ -201,5 +211,6 @@ namespace Cinderella.Core.Models
         public bool Visible { get; set; }
         public string IconKey { get; set; } = "";
         public string CustomIconUrl { get; set; } = "";
+        public string ServerId { get; set; } = "";
     }
 }

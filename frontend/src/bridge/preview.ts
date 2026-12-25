@@ -78,9 +78,11 @@ let previewSettings: UiPreferences = {
 };
 
 let previewTools: QuickTool[] = [
-  { id: 'sp-cn-site', name: '国服官网', url: 'https://silverpalace.leyuansu.com/', builtIn: true, visible: true, iconKey: 'globe-gold', customIconUrl: '' },
-  { id: 'sp-global-site', name: '国际服官网', url: 'https://silverpalace.elementagames.com/', builtIn: true, visible: true, iconKey: 'globe-silver', customIconUrl: '' },
-  { id: 'sp-bwg-wiki', name: 'B站 Wiki', url: 'https://wiki.biligame.com/silverpalace/', builtIn: true, visible: true, iconKey: 'book', customIconUrl: '' },
+  { id: 'sp-cn-site', name: '国服官网', url: 'https://silverpalace.leyuansu.com/', builtIn: true, visible: true, iconKey: 'site', customIconUrl: '', serverId: 'cn' },
+  { id: 'sp-cn-pay', name: '国服充值中心', url: 'https://pay.leyuansu.com/store/silver/index#/', builtIn: true, visible: true, iconKey: 'store', customIconUrl: '', serverId: 'cn' },
+  { id: 'sp-global-site', name: '国际服官网', url: 'https://silverpalace.elementagames.com/', builtIn: true, visible: true, iconKey: 'site', customIconUrl: '', serverId: 'global' },
+  { id: 'sp-global-pay', name: '国际服商店', url: 'https://store.elementagames.com/store/silver/index#/', builtIn: true, visible: true, iconKey: 'store', customIconUrl: '', serverId: 'global' },
+  { id: 'sp-bwg-wiki', name: 'B站 Wiki', url: 'https://wiki.biligame.com/silverpalace/', builtIn: true, visible: true, iconKey: 'wiki', customIconUrl: '', serverId: '' },
 ];
 
 export async function handlePreviewRpc(method: string, params?: Record<string, unknown>): Promise<unknown> {
@@ -126,6 +128,7 @@ export async function handlePreviewRpc(method: string, params?: Record<string, u
       announcements: [
         { title: '浏览器预览模式 — 启动桌面宿主以读取本地官方模板', date: '12/25', link: '', kind: '公告' },
       ],
+      socialLinks: [],
     };
     return tpl;
   }

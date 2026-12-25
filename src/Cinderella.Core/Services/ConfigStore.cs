@@ -147,8 +147,27 @@ namespace Cinderella.Core.Services
             }
             else
             {
+                var defaults = DefaultTools();
+                var defaultById = defaults.ToDictionary(t => t.Id, StringComparer.OrdinalIgnoreCase);
+                foreach (var tool in cfg.Tools)
+                {
+                    if (tool.BuiltIn && defaultById.TryGetValue(tool.Id, out var def))
+                    {
+                        if (string.IsNullOrWhiteSpace(tool.ServerId))
+                            tool.ServerId = def.ServerId;
+                        tool.IconKey = tool.IconKey switch
+                        {
+                            "globe-gold" or "globe-silver" => "site",
+                            "wallet" or "wallet-silver" => "store",
+                            "book" => "wiki",
+                            "" or null => def.IconKey,
+                            _ => tool.IconKey
+                        };
+                    }
+                }
+
                 var existingIds = cfg.Tools.Select(t => t.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
-                foreach (var tool in DefaultTools())
+                foreach (var tool in defaults)
                 {
                     if (!existingIds.Contains(tool.Id))
                         cfg.Tools.Add(tool);
@@ -167,16 +186,8 @@ namespace Cinderella.Core.Services
                 Url = "https://silverpalace.leyuansu.com/",
                 BuiltIn = true,
                 Visible = true,
-                IconKey = "globe-gold"
-            },
-            new QuickToolEntry
-            {
-                Id = "sp-global-site",
-                Name = "国际服官网",
-                Url = "https://silverpalace.elementagames.com/",
-                BuiltIn = true,
-                Visible = true,
-                IconKey = "globe-silver"
+                IconKey = "site",
+                ServerId = "cn"
             },
             new QuickToolEntry
             {
@@ -185,7 +196,18 @@ namespace Cinderella.Core.Services
                 Url = "https://pay.leyuansu.com/store/silver/index#/",
                 BuiltIn = true,
                 Visible = true,
-                IconKey = "wallet"
+                IconKey = "store",
+                ServerId = "cn"
+            },
+            new QuickToolEntry
+            {
+                Id = "sp-global-site",
+                Name = "国际服官网",
+                Url = "https://silverpalace.elementagames.com/",
+                BuiltIn = true,
+                Visible = true,
+                IconKey = "site",
+                ServerId = "global"
             },
             new QuickToolEntry
             {
@@ -194,7 +216,8 @@ namespace Cinderella.Core.Services
                 Url = "https://store.elementagames.com/store/silver/index#/",
                 BuiltIn = true,
                 Visible = true,
-                IconKey = "wallet-silver"
+                IconKey = "store",
+                ServerId = "global"
             },
             new QuickToolEntry
             {
@@ -203,7 +226,8 @@ namespace Cinderella.Core.Services
                 Url = "https://wiki.biligame.com/silverpalace/",
                 BuiltIn = true,
                 Visible = true,
-                IconKey = "book"
+                IconKey = "wiki",
+                ServerId = ""
             }
         };
 

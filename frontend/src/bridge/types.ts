@@ -92,6 +92,13 @@ export interface TemplateNoticeItem {
   kind: string;
 }
 
+export interface TemplateSocialItem {
+  name: string;
+  url: string;
+  iconUrl: string;
+  qrCodeUrl: string;
+}
+
 export interface ServerTemplate {
   serverId: string;
   language: string;
@@ -100,6 +107,7 @@ export interface ServerTemplate {
   carousel: TemplateCarouselItem[];
   activities: TemplateNoticeItem[];
   announcements: TemplateNoticeItem[];
+  socialLinks: TemplateSocialItem[];
 }
 
 export interface DailyPlaytimePoint {
@@ -124,6 +132,7 @@ export interface QuickTool {
   visible: boolean;
   iconKey: string;
   customIconUrl: string;
+  serverId?: string;
 }
 
 export interface UiPreferences {

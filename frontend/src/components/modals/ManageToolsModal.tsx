@@ -160,7 +160,14 @@ export function ManageToolsModal() {
                   <GripVertical className="h-4 w-4" />
                 </button>
                 <div className="min-w-0">
-                  <div className="truncate font-medium text-white">{tool.name}</div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="truncate font-medium text-white">{tool.name}</span>
+                    {tool.builtIn && (
+                      <span className="shrink-0 rounded bg-white/10 px-1.5 py-px text-[10px] text-zinc-300">
+                        {tool.serverId === 'cn' ? '国服' : tool.serverId === 'global' ? '国际服' : '全局'}
+                      </span>
+                    )}
+                  </div>
                   <div className="font-mono-tech truncate text-[10px] text-zinc-400">{tool.url}</div>
                 </div>
               </div>
