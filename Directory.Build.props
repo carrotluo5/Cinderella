@@ -2,5 +2,6 @@
   <PropertyGroup Condition="$([System.String]::Copy('$(MSBuildProjectName)').StartsWith('Cinderella.'))">
     <Version>0.1.0</Version>
     <Authors>Cinderella</Authors>
+    <GitHubRepository Condition="'$(GitHubRepository)' == ''">carrotluo5/Cinderella</GitHubRepository>
   </PropertyGroup>
 </Project>

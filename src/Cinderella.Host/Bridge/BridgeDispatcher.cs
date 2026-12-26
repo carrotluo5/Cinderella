@@ -1,6 +1,8 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
+using System.Reflection;
 using System.Threading.Tasks;
 using System.Windows;
 using Microsoft.Web.WebView2.Core;
@@ -16,12 +18,19 @@ namespace Cinderella.Host.Bridge
         private readonly MainWindow _window;
         private readonly BridgeExecutionContext _context;
         private readonly BridgeRpcProcessor _processor;
+        private readonly AppUpdateService _appUpdates;
         private CoreWebView2 _core;
         private bool _disposed;
 
         public BridgeDispatcher(MainWindow window, bool isElevated)
         {
             _window = window ?? throw new ArgumentNullException(nameof(window));
+            var hostAsm = typeof(BridgeDispatcher).Assembly;
+            var repo = hostAsm.GetCustomAttributes<AssemblyMetadataAttribute>()
+                .FirstOrDefault(a => a.Key == "GitHubRepository")?.Value;
+            if (string.IsNullOrWhiteSpace(repo)) repo = "carrotluo5/Cinderella";
+            var ver = hostAsm.GetName().Version?.ToString(3) ?? "0.1.0";
+            _appUpdates = new AppUpdateService(repo, ver);
             _context = new BridgeExecutionContext
             {
                 IsElevated = isElevated,
@@ -48,7 +57,7 @@ namespace Cinderella.Host.Bridge
 
             _processor = new BridgeRpcProcessor(_context, new IBridgeMethodHandler[]
             {
-                new Handlers.AppWindowBridgeHandler(_window),
+                new Handlers.AppWindowBridgeHandler(_window, _appUpdates, repo, ver),
                 new ServersBridgeHandler(),
                 new AccountsBridgeHandler(),
                 new MediaNoticesBridgeHandler(),

@@ -143,6 +143,7 @@ export interface UiPreferences {
   lowResourceMode: boolean;
   requireAdminOnStartup: boolean;
   autoRefreshAccountOnExit: boolean;
+  useUpdateMirror: boolean;
 }
 
 export interface AppInfo {
@@ -169,4 +170,21 @@ export interface WebsiteIconProbeResult {
 export interface ImportedToolIconResult {
   iconPath: string;
   iconUrl: string;
+}
+
+export interface UpdateMirrorInfo {
+  id: string;
+  displayName: string;
+  prefix: string;
+}
+
+export interface AppUpdateInfo {
+  currentVersion: string;
+  latestVersion: string | null;
+  available: boolean;
+  releaseUrl: string | null;
+  publishedAtUtc: string | null;
+  downloadBytes: number;
+  sourceName: string;
+  usedMirror: boolean;
 }

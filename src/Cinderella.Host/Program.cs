@@ -16,6 +16,11 @@ namespace Cinderella.Host
         [STAThread]
         public static void Main(string[] args)
         {
+            if (AppUpdateService.TryRunWorker(args, message =>
+                    MessageBox.Show(message, "Cinderella 更新", MessageBoxButton.OK, MessageBoxImage.Error)) ||
+                AppUpdateService.IsUpdating)
+                return;
+
             AppDomain.CurrentDomain.UnhandledException += (_, e) =>
             {
                 if (e.ExceptionObject is Exception ex)
@@ -100,8 +105,11 @@ namespace Cinderella.Host
             }
             finally
             {
-                try { _singleInstanceMutex?.ReleaseMutex(); } catch { }
-                _singleInstanceMutex?.Dispose();
+                var mutex = Interlocked.Exchange(ref _singleInstanceMutex, null);
+                if (mutex != null)
+                {
+                    try { mutex.Dispose(); } catch { }
+                }
             }
         }
 
@@ -113,16 +121,25 @@ namespace Cinderella.Host
 
         private static Mutex TryCreateSingleInstance(bool waitForPrevious)
         {
-            var mutex = new Mutex(false, @"Global\Cinderella_SingleInstance");
-            var timeout = waitForPrevious ? TimeSpan.FromSeconds(5) : TimeSpan.Zero;
-            try
+            var attempts = waitForPrevious ? 20 : 1;
+            for (var i = 0; i < attempts; i++)
             {
-                return mutex.WaitOne(timeout, false) ? mutex : null;
+                try
+                {
+                    var mutex = new Mutex(false, @"Local\Cinderella.SingleInstance", out var createdNew);
+                    if (createdNew) return mutex;
+                    mutex.Dispose();
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    // An elevated instance can temporarily hold the mutex while handing off.
+                }
+
+                if (i + 1 < attempts)
+                    Thread.Sleep(150);
             }
-            catch (AbandonedMutexException)
-            {
-                return mutex;
-            }
+
+            return null;
         }
 
         private static string QuoteArgument(string arg)

@@ -275,6 +275,7 @@ namespace Cinderella.Core.Bridge.Handlers
                         var lowResource = BridgeArgReader.GetBool(args, "lowResourceMode");
                         var requireAdmin = BridgeArgReader.GetBool(args, "requireAdminOnStartup");
                         var autoRefresh = BridgeArgReader.GetBool(args, "autoRefreshAccountOnExit");
+                        var useUpdateMirror = BridgeArgReader.GetBool(args, "useUpdateMirror");
 
                         var cfg = ConfigStore.Update(c =>
                         {
@@ -287,6 +288,7 @@ namespace Cinderella.Core.Bridge.Handlers
                             if (lowResource.HasValue) p.LowResourceMode = lowResource.Value;
                             if (requireAdmin.HasValue) p.RequireAdminOnStartup = requireAdmin.Value;
                             if (autoRefresh.HasValue) p.AutoRefreshAccountOnExit = autoRefresh.Value;
+                            if (useUpdateMirror.HasValue) p.UseUpdateMirror = useUpdateMirror.Value;
                         });
 
                         if (showTray.HasValue) ctx.ApplyTrayVisibility(showTray.Value);

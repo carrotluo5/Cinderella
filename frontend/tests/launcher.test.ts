@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { resolveThemeTokens } from '../src/theme/serverThemes.ts';
-import { formatChannelName, formatDuration, formatShortHash } from '../src/utils/format.ts';
+import { formatBytes, formatChannelName, formatDuration, formatShortHash } from '../src/utils/format.ts';
 import { resolveEffectiveAccountId } from '../src/store/useLauncherStore.ts';
 import { bindModalEscape } from '../src/components/modals/ModalHost.tsx';
 import type { AccountState } from '../src/bridge/types.ts';
@@ -67,4 +67,8 @@ test('format helpers map channels, durations, and hashes cleanly', () => {
   assert.equal(formatDuration(1800), '30 分钟');
   assert.equal(formatDuration(5400), '1.5 小时');
   assert.equal(formatShortHash('FD7BA1CED5DA1234'), 'FD7BA1CE');
+  assert.equal(formatBytes(0), '0 B');
+  assert.equal(formatBytes(512), '512 B');
+  assert.equal(formatBytes(1024), '1.0 KB');
+  assert.equal(formatBytes(5 * 1024 * 1024), '5.0 MB');
 });

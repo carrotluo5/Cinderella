@@ -1,0 +1,163 @@
+name: Windows build and release
+
+on:
+  push:
+    branches: [master]
+    tags: ['v*']
+    paths-ignore:
+      - README.md
+      - AGENTS.md
+      - 'docs/**'
+  pull_request:
+    branches: [master]
+    paths-ignore:
+      - README.md
+      - AGENTS.md
+      - 'docs/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  frontend-tests:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ['22', '24']
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Test frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm test
+
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+      - name: Validate product version and tag
+        shell: pwsh
+        run: |
+          $versionNodes = @(([xml](Get-Content -LiteralPath Directory.Build.props -Raw)).SelectNodes('/Project/PropertyGroup/Version'))
+          if ($versionNodes.Count -ne 1) {
+            throw "Directory.Build.props must define exactly one Version element in X.Y.Z format."
+          }
+          $version = $versionNodes[0].InnerText.Trim()
+          if ($version -notmatch '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$') {
+            throw "Directory.Build.props must define a stable version in X.Y.Z format."
+          }
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -cne "v$version") {
+            throw "Tag $env:GITHUB_REF_NAME does not match the product version v$version."
+          }
+          Write-Host "Validated version: $version"
+      - name: Test and build frontend
+        working-directory: frontend
+        shell: pwsh
+        run: |
+          npm.cmd ci
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm.cmd test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm.cmd run build
+          exit $LASTEXITCODE
+      - name: Verify zero backdrop-blur/backdrop-filter
+        shell: pwsh
+        run: |
+          $hits = Get-ChildItem -LiteralPath 'frontend/src' -Recurse -File |
+            Select-String -Pattern 'backdrop-blur|backdrop-filter'
+          if ($hits) {
+            $hits | ForEach-Object { Write-Error "Forbidden CSS blur found: $($_.Path):$($_.LineNumber): $($_.Line)" }
+            exit 1
+          }
+      - name: Run Core tests
+        run: dotnet test src/Cinderella.Core.Tests/Cinderella.Core.Tests.csproj -c Release -p:Platform=x64
+      - name: Publish Windows x64 app
+        shell: pwsh
+        run: |
+          $buildDirectory = Join-Path $env:RUNNER_TEMP 'cinderella-build'
+          $publishDirectory = Join-Path $env:RUNNER_TEMP 'cinderella-publish'
+          dotnet publish src/Cinderella.Host/Cinderella.Host.csproj -c Release -p:Platform=x64 -p:CinderellaReleaseBuild=true "-p:CinderellaOutputPath=$buildDirectory" "-p:GitHubRepository=$env:GITHUB_REPOSITORY" -o $publishDirectory
+          exit $LASTEXITCODE
+      - name: Locate Inno Setup
+        shell: pwsh
+        run: |
+          $compiler = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (!(Test-Path -LiteralPath $compiler -PathType Leaf)) {
+            choco install innosetup --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          if (!(Test-Path -LiteralPath $compiler -PathType Leaf)) { throw 'Inno Setup 6 was not found.' }
+          "CINDERELLA_INNO_COMPILER=$compiler" >> $env:GITHUB_ENV
+      - name: Build installer, update package and manifest
+        shell: pwsh
+        run: |
+          & ./scripts/package-release.ps1 -PublishDirectory (Join-Path $env:RUNNER_TEMP 'cinderella-publish') -OutputDirectory (Join-Path $env:RUNNER_TEMP 'cinderella-release') -InnoCompiler $env:CINDERELLA_INNO_COMPILER -GitHubRepository $env:GITHUB_REPOSITORY
+      - name: Validate archive and latest manifest with the updater
+        shell: pwsh
+        run: |
+          $releaseDirectory = Join-Path $env:RUNNER_TEMP 'cinderella-release'
+          $versionNodes = @(([xml](Get-Content -LiteralPath Directory.Build.props -Raw)).SelectNodes('/Project/PropertyGroup/Version'))
+          if ($versionNodes.Count -ne 1) {
+            throw "Directory.Build.props must define exactly one Version element in X.Y.Z format."
+          }
+          $version = $versionNodes[0].InnerText.Trim()
+          $env:CINDERELLA_UPDATE_PACKAGE_TEST_PATH = Join-Path $releaseDirectory "Cinderella-$version-win-x64-update.zip"
+          $env:CINDERELLA_LATEST_MANIFEST_TEST_PATH = Join-Path $releaseDirectory 'latest.json'
+          dotnet test src/Cinderella.Core.Tests/Cinderella.Core.Tests.csproj -c Release -p:Platform=x64 --no-build --filter 'FullyQualifiedName~ValidatesBuiltReleaseArchive'
+          exit $LASTEXITCODE
+      - name: Upload release packages
+        uses: actions/upload-artifact@v7
+        with:
+          name: Cinderella-win-x64
+          path: ${{ runner.temp }}/cinderella-release/*
+          if-no-files-found: error
+          compression-level: 0
+
+  release:
+    if: github.ref_type == 'tag' && startsWith(github.ref, 'refs/tags/v')
+    needs: [build, frontend-tests]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: Cinderella-win-x64
+          path: assets
+      - name: Publish GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "$(git rev-parse HEAD)" != "$GITHUB_SHA" ]]; then
+            echo "The release tag no longer refers to the commit used for this build." >&2
+            exit 1
+          fi
+          version="${GITHUB_REF_NAME#v}"
+          stem="Cinderella-${version}-win-x64"
+          gh release create "$GITHUB_REF_NAME" --verify-tag --notes-from-tag --latest --title "Cinderella $version" \
+            "assets/${stem}-setup.exe" "assets/${stem}-update.zip" "assets/${stem}-update.zip.sha256" "assets/latest.json"

@@ -53,6 +53,7 @@ namespace Cinderella.Core.Models
         public bool LowResourceMode { get; set; }
         public bool RequireAdminOnStartup { get; set; }
         public bool AutoRefreshAccountOnExit { get; set; } = true;
+        public bool UseUpdateMirror { get; set; } = true;
         public string AdapterMacCache { get; set; } = "";
     }
 

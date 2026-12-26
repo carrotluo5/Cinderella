@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { FolderOpen, RefreshCw, Trash2 } from 'lucide-react';
 import { rpc } from '../../bridge/client';
 import { useLauncherStore, type GlobalSettingsTab } from '../../store/useLauncherStore';
+import { AppUpdatePanel } from '../AppUpdatePanel';
 import { CinderellaAvatar } from '../CinderellaAvatar';
 import { ModalShell } from './ModalShell';
 
@@ -141,16 +142,24 @@ export function GlobalSettingsModal() {
         )}
 
         {tab === 'about' && (
-          <div className="flex flex-col items-center gap-3 py-6 text-center">
-            <CinderellaAvatar className="h-[84px] w-[84px]" />
+          <div className="flex flex-col items-center gap-3 py-3 text-center">
+            <CinderellaAvatar className="h-[76px] w-[76px]" />
             <div className="text-lg font-bold text-white">Cinderella · 白银之城启动器</div>
             <div className="font-mono-tech text-xs text-zinc-400">
               版本 v{appInfo?.version ?? __CINDERELLA_VERSION__}
             </div>
-            <p className="max-w-md text-xs leading-relaxed text-zinc-400">
-              面向《白银之城》（Silver Palace）PC 端的双服统一管理与 HeSDK 多账号快照切换工具。纯外围文件与启动握手实现，不修改任何游戏本体或反作弊组件，所有账号快照受本机 Windows DPAPI 保护。
+            <p className="max-w-lg text-xs leading-relaxed text-zinc-400">
+              面向《白银之城》（Silver Palace）PC 端的双服统一管理与 HeSDK 多账号快照切换工具。本项目基于开源项目{' '}
+              <button
+                type="button"
+                className="underline decoration-white/30 underline-offset-2 transition hover:text-white"
+                onClick={() => void rpc('app.openExternal', { url: 'https://github.com/carrotluo5/TalosLauncher' })}
+              >
+                TalosLauncher
+              </button>{' '}
+              改造开发，保留 Apache-2.0 协议与完整致谢；所有账号快照受本机 Windows DPAPI 保护。
             </p>
-            <div className="mt-2 flex items-center gap-2.5">
+            <div className="mt-1 flex items-center gap-2.5">
               <button
                 type="button"
                 onClick={() => void rpc('app.openExternal', { url: 'https://github.com/carrotluo5/Cinderella' })}
@@ -167,6 +176,9 @@ export function GlobalSettingsModal() {
                 <FolderOpen className="h-3.5 w-3.5" />
                 <span>打开启动器数据目录</span>
               </button>
+            </div>
+            <div className="mt-2 w-full">
+              <AppUpdatePanel />
             </div>
           </div>
         )}

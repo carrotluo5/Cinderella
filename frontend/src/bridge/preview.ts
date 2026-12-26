@@ -75,6 +75,7 @@ let previewSettings: UiPreferences = {
   lowResourceMode: false,
   requireAdminOnStartup: false,
   autoRefreshAccountOnExit: true,
+  useUpdateMirror: true,
 };
 
 let previewTools: QuickTool[] = [
@@ -96,6 +97,28 @@ export async function handlePreviewRpc(method: string, params?: Record<string, u
     };
     return info;
   }
+  if (method === 'app.getUpdateMirrors') {
+    return [
+      { id: 'gh-proxy-com', displayName: 'gh-proxy.com 镜像', prefix: 'https://gh-proxy.com/' },
+      { id: 'hk-gh-proxy', displayName: 'hk.gh-proxy.org 镜像', prefix: 'https://hk.gh-proxy.org/' },
+      { id: 'gh-proxy-org', displayName: 'gh-proxy.org 镜像', prefix: 'https://gh-proxy.org/' },
+      { id: 'ghproxy-net', displayName: 'ghproxy.net 镜像', prefix: 'https://ghproxy.net/' },
+      { id: 'ghfast-top', displayName: 'ghfast.top 镜像', prefix: 'https://ghfast.top/' },
+    ];
+  }
+  if (method === 'app.checkUpdate' || method === 'app.prepareUpdate') {
+    return {
+      currentVersion: __CINDERELLA_VERSION__,
+      latestVersion: __CINDERELLA_VERSION__,
+      available: false,
+      releaseUrl: 'https://github.com/carrotluo5/Cinderella/releases',
+      publishedAtUtc: null,
+      downloadBytes: 0,
+      sourceName: previewSettings.useUpdateMirror ? 'gh-proxy.com 镜像' : 'GitHub 直连',
+      usedMirror: previewSettings.useUpdateMirror,
+    };
+  }
+  if (method === 'app.installUpdate') return { ok: true };
   if (method === 'servers.list' || method === 'servers.rescan') return previewServers;
   if (method === 'settings.get') return previewSettings;
   if (method === 'settings.update') {
