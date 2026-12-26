@@ -1,15 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  BookOpen,
   Check,
-  Compass,
   ImagePlus,
   Loader2,
   Plus,
   RefreshCw,
   RotateCcw,
-  ShoppingBag,
   Sparkles,
   Trash2,
   X,
@@ -17,6 +14,7 @@ import {
 import { isWebView2, rpc } from '../../bridge/client';
 import type { ImportedToolIconResult, QuickTool, WebsiteIconProbeResult } from '../../bridge/types';
 import { useLauncherStore } from '../../store/useLauncherStore';
+import { getBuiltInToolIconUrl } from '../../utils/toolIcons';
 import { ModalShell } from './ModalShell';
 
 interface ToolDragSession {
@@ -622,7 +620,7 @@ export function ManageToolsModal() {
                         void runProbe(trimmed);
                       }
                     }}
-                    placeholder="网站地址，如 https://wiki.biligame.com/silverpalace/"
+                    placeholder="网站地址，如 https://wiki.biligame.com/byzc/"
                     className="h-9 min-w-0 flex-1 rounded-[8px] border border-white/10 bg-black/25 px-3 text-xs text-white placeholder:text-zinc-500 focus:border-[var(--accent)] focus:outline-none"
                   />
                   <button
@@ -878,7 +876,7 @@ function ToolThumb({
   name?: string;
   size: 'card' | 'dock' | 'preview';
 }) {
-  const resolvedUrl = iconUrl ?? tool?.customIconUrl ?? '';
+  const resolvedUrl = iconUrl ?? (tool?.customIconUrl || getBuiltInToolIconUrl(tool?.iconKey) || '');
   const resolvedName = name ?? tool?.name ?? '?';
   const [failed, setFailed] = useState(false);
 
@@ -902,34 +900,6 @@ function ToolThumb({
         />
       </div>
     );
-  }
-
-  if (tool?.builtIn) {
-    switch (tool.iconKey) {
-      case 'site':
-      case 'globe-gold':
-      case 'globe-silver':
-        return (
-          <div className={`${boxClass} flex shrink-0 items-center justify-center rounded-[10px] bg-white/[0.08]`}>
-            <Compass className="h-[19px] w-[19px]" style={{ color: 'var(--accent)' }} />
-          </div>
-        );
-      case 'store':
-      case 'wallet':
-      case 'wallet-silver':
-        return (
-          <div className={`${boxClass} flex shrink-0 items-center justify-center rounded-[10px] bg-white/[0.08]`}>
-            <ShoppingBag className="h-[18px] w-[18px] text-zinc-100" />
-          </div>
-        );
-      case 'wiki':
-      case 'book':
-        return (
-          <div className={`${boxClass} flex shrink-0 items-center justify-center rounded-[10px] bg-white/[0.08]`}>
-            <BookOpen className="h-[18px] w-[18px] text-zinc-100" />
-          </div>
-        );
-    }
   }
 
   return (

@@ -147,6 +147,14 @@ namespace Cinderella.Core.Services
             }
             else
             {
+                var retiredIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    "sp-cn-pay",
+                    "sp-global-pay",
+                    "sp-bwg-wiki"
+                };
+                cfg.Tools.RemoveAll(t => t.BuiltIn && retiredIds.Contains(t.Id));
+
                 var defaults = DefaultTools();
                 var defaultById = defaults.ToDictionary(t => t.Id, StringComparer.OrdinalIgnoreCase);
                 foreach (var tool in cfg.Tools)
@@ -155,11 +163,12 @@ namespace Cinderella.Core.Services
                     {
                         if (string.IsNullOrWhiteSpace(tool.ServerId))
                             tool.ServerId = def.ServerId;
+                        if (string.IsNullOrWhiteSpace(tool.Url))
+                            tool.Url = def.Url;
                         tool.IconKey = tool.IconKey switch
                         {
-                            "globe-gold" or "globe-silver" => "site",
-                            "wallet" or "wallet-silver" => "store",
-                            "book" => "wiki",
+                            "site" or "globe-gold" or "globe-silver" => "official-site",
+                            "wiki" or "book" => def.IconKey,
                             "" or null => def.IconKey,
                             _ => tool.IconKey
                         };
@@ -186,17 +195,7 @@ namespace Cinderella.Core.Services
                 Url = "https://silverpalace.leyuansu.com/",
                 BuiltIn = true,
                 Visible = true,
-                IconKey = "site",
-                ServerId = "cn"
-            },
-            new QuickToolEntry
-            {
-                Id = "sp-cn-pay",
-                Name = "国服充值中心",
-                Url = "https://pay.leyuansu.com/store/silver/index#/",
-                BuiltIn = true,
-                Visible = true,
-                IconKey = "store",
+                IconKey = "official-site",
                 ServerId = "cn"
             },
             new QuickToolEntry
@@ -206,27 +205,47 @@ namespace Cinderella.Core.Services
                 Url = "https://silverpalace.elementagames.com/",
                 BuiltIn = true,
                 Visible = true,
-                IconKey = "site",
+                IconKey = "official-site",
                 ServerId = "global"
             },
             new QuickToolEntry
             {
-                Id = "sp-global-pay",
-                Name = "国际服商店",
-                Url = "https://store.elementagames.com/store/silver/index#/",
+                Id = "sp-bwiki",
+                Name = "白银之城 BWIKI",
+                Url = "https://wiki.biligame.com/byzc/",
                 BuiltIn = true,
                 Visible = true,
-                IconKey = "store",
+                IconKey = "bwiki",
+                ServerId = "cn"
+            },
+            new QuickToolEntry
+            {
+                Id = "sp-prydwen",
+                Name = "Prydwen 攻略库",
+                Url = "https://www.prydwen.gg/silver-palace/",
+                BuiltIn = true,
+                Visible = true,
+                IconKey = "prydwen",
                 ServerId = "global"
             },
             new QuickToolEntry
             {
-                Id = "sp-bwg-wiki",
-                Name = "B站 Wiki",
-                Url = "https://wiki.biligame.com/silverpalace/",
+                Id = "sp-wiki",
+                Name = "白银之城 Wiki",
+                Url = "https://sp.csxylic.com/",
                 BuiltIn = true,
                 Visible = true,
-                IconKey = "wiki",
+                IconKey = "spwiki",
+                ServerId = ""
+            },
+            new QuickToolEntry
+            {
+                Id = "sp-tooltip-map",
+                Name = "Tooltip 互动地图",
+                Url = "https://tooltip.gg/silver-palace/map/",
+                BuiltIn = true,
+                Visible = true,
+                IconKey = "tooltip-map",
                 ServerId = ""
             }
         };

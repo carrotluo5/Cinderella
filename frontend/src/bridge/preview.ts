@@ -79,11 +79,12 @@ let previewSettings: UiPreferences = {
 };
 
 let previewTools: QuickTool[] = [
-  { id: 'sp-cn-site', name: '国服官网', url: 'https://silverpalace.leyuansu.com/', builtIn: true, visible: true, iconKey: 'site', customIconUrl: '', serverId: 'cn' },
-  { id: 'sp-cn-pay', name: '国服充值中心', url: 'https://pay.leyuansu.com/store/silver/index#/', builtIn: true, visible: true, iconKey: 'store', customIconUrl: '', serverId: 'cn' },
-  { id: 'sp-global-site', name: '国际服官网', url: 'https://silverpalace.elementagames.com/', builtIn: true, visible: true, iconKey: 'site', customIconUrl: '', serverId: 'global' },
-  { id: 'sp-global-pay', name: '国际服商店', url: 'https://store.elementagames.com/store/silver/index#/', builtIn: true, visible: true, iconKey: 'store', customIconUrl: '', serverId: 'global' },
-  { id: 'sp-bwg-wiki', name: 'B站 Wiki', url: 'https://wiki.biligame.com/silverpalace/', builtIn: true, visible: true, iconKey: 'wiki', customIconUrl: '', serverId: '' },
+  { id: 'sp-cn-site', name: '国服官网', url: 'https://silverpalace.leyuansu.com/', builtIn: true, visible: true, iconKey: 'official-site', customIconUrl: '', serverId: 'cn' },
+  { id: 'sp-global-site', name: '国际服官网', url: 'https://silverpalace.elementagames.com/', builtIn: true, visible: true, iconKey: 'official-site', customIconUrl: '', serverId: 'global' },
+  { id: 'sp-bwiki', name: '白银之城 BWIKI', url: 'https://wiki.biligame.com/byzc/', builtIn: true, visible: true, iconKey: 'bwiki', customIconUrl: '', serverId: 'cn' },
+  { id: 'sp-prydwen', name: 'Prydwen 攻略库', url: 'https://www.prydwen.gg/silver-palace/', builtIn: true, visible: true, iconKey: 'prydwen', customIconUrl: '', serverId: 'global' },
+  { id: 'sp-wiki', name: '白银之城 Wiki', url: 'https://sp.csxylic.com/', builtIn: true, visible: true, iconKey: 'spwiki', customIconUrl: '', serverId: '' },
+  { id: 'sp-tooltip-map', name: 'Tooltip 互动地图', url: 'https://tooltip.gg/silver-palace/map/', builtIn: true, visible: true, iconKey: 'tooltip-map', customIconUrl: '', serverId: '' },
 ];
 
 export async function handlePreviewRpc(method: string, params?: Record<string, unknown>): Promise<unknown> {

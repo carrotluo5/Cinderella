@@ -1,18 +1,18 @@
-"""Build Cinderella multi-resolution squircle ICO and UI avatar PNGs from Ashley (blue assistant) source."""
+"""Build Cinderella multi-resolution squircle ICO and UI avatar PNGs from HD Ashley (blue assistant) illustration."""
 import io
 import struct
 from pathlib import Path
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent
-SRC = ROOT / "assets" / "ashley-assistant-source.webp"
+SRC = ROOT / "assets" / "ashley-assistant-hd.webp"
 ICO_OUT = ROOT / "src" / "Cinderella.Host" / "Assets" / "cinderella.ico"
 PNG_DOCS = ROOT / "docs" / "cinderella-icon.png"
 PNG_UI = ROOT / "frontend" / "src" / "assets" / "cinderella-avatar.png"
 
 
 def make_squircle_icon(size: int = 512) -> Image.Image:
-    # Background radial/linear sapphire-obsidian gradient
+    # Background radial/linear sapphire-obsidian Victorian gradient
     bg = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     px = bg.load()
     cx = cy = (size - 1) / 2.0
@@ -28,16 +28,27 @@ def make_squircle_icon(size: int = 512) -> Image.Image:
             b = int(47 + (110 - 47) * t + max(0.0, 1.0 - d) * 60)
             px[x, y] = (min(255, r), min(255, g), min(255, b), 255)
 
-    # Load and fill portrait tightly inside the large-R-corner square so small taskbar icons stay crisp
+    # Crop Ashley's head + beret + upper collar from the 1920x1920 native transparent illustration
     portrait = Image.open(SRC).convert("RGBA")
     pw, ph = portrait.size
-    side = int(min(pw, ph) * 0.90)
-    left = max(0, (pw - side) // 2)
-    top = max(0, (ph - side) // 2 - int(ph * 0.015))
+    if pw >= 1200 and ph >= 1200:
+        sx = pw / 1920.0
+        sy = ph / 1920.0
+        crop_box = (int(835 * sx), int(132 * sy), int(1255 * sx), int(552 * sy))
+        portrait = portrait.crop(crop_box)
+    else:
+        side = int(min(pw, ph) * 0.90)
+        left = max(0, (pw - side) // 2)
+        top = max(0, (ph - side) // 2 - int(ph * 0.015))
+        portrait = portrait.crop((left, top, left + side, top + side))
+
     portrait_sz = int(size * 0.95)
-    portrait = portrait.crop((left, top, left + side, top + side)).resize(
-        (portrait_sz, portrait_sz), Image.Resampling.LANCZOS
-    )
+    portrait = portrait.resize((portrait_sz, portrait_sz), Image.Resampling.LANCZOS)
+    # Subtle sharpening on RGB while preserving clean alpha edge
+    rgb = portrait.convert("RGB").filter(ImageFilter.UnsharpMask(radius=0.8, percent=55, threshold=3))
+    r_ch, g_ch, b_ch = rgb.split()
+    a_ch = portrait.split()[3]
+    portrait = Image.merge("RGBA", (r_ch, g_ch, b_ch, a_ch))
 
     comp = bg.copy()
     offset = (size - portrait.width) // 2

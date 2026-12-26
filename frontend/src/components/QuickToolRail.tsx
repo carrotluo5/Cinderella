@@ -1,18 +1,16 @@
 import { useEffect, useState } from 'react';
 import {
-  BookOpen,
-  Compass,
   ExternalLink,
   FolderOpen,
   Link2,
   Plus,
   Settings2,
-  ShoppingBag,
   Wrench,
 } from 'lucide-react';
 import { rpc } from '../bridge/client';
-import type { QuickTool, TemplateSocialItem } from '../bridge/types';
+import type { QuickTool } from '../bridge/types';
 import { useLauncherStore } from '../store/useLauncherStore';
+import { getBuiltInToolIconUrl } from '../utils/toolIcons';
 import { FrostLayer } from './StageFrost';
 
 const itemBtnClass =
@@ -23,7 +21,6 @@ const tooltipClass =
 export function QuickToolRail() {
   const selectedServerId = useLauncherStore((s) => s.selectedServerId);
   const server = useLauncherStore((s) => s.servers.find((x) => x.serverId === s.selectedServerId));
-  const template = useLauncherStore((s) => s.templates[s.selectedServerId]);
   const tools = useLauncherStore((s) => s.tools);
   const openOfficialLauncher = useLauncherStore((s) => s.openOfficialLauncher);
   const openModal = useLauncherStore((s) => s.openModal);
@@ -31,11 +28,7 @@ export function QuickToolRail() {
   const visibleTools = tools.filter(
     (t) => t.visible && (!t.serverId || t.serverId === selectedServerId),
   );
-  const socialLinks = (template?.socialLinks ?? [])
-    .filter((s) => Boolean(s.url && s.iconUrl))
-    .slice(0, 3);
-
-  const compact = visibleTools.length + socialLinks.length >= 6;
+  const compact = visibleTools.length >= 6;
 
   return (
     <aside
@@ -57,19 +50,6 @@ export function QuickToolRail() {
         >
           <ToolRailIcon tool={tool} />
           <span className={tooltipClass}>{tool.name}</span>
-        </button>
-      ))}
-
-      {socialLinks.map((item) => (
-        <button
-          key={`${item.name}_${item.url}`}
-          type="button"
-          onClick={() => void rpc('app.openExternal', { url: item.url })}
-          title={item.name}
-          className={itemBtnClass}
-        >
-          <SocialLinkIcon item={item} />
-          <span className={tooltipClass}>{item.name}</span>
         </button>
       ))}
 
@@ -130,64 +110,30 @@ export function QuickToolRail() {
 }
 
 function ToolRailIcon({ tool }: { tool: QuickTool }) {
+  const iconUrl = tool.customIconUrl || getBuiltInToolIconUrl(tool.iconKey);
   const [imgErr, setImgErr] = useState(false);
 
   useEffect(() => {
     setImgErr(false);
-  }, [tool.customIconUrl]);
+  }, [iconUrl]);
 
-  if (tool.customIconUrl && !imgErr) {
+  if (iconUrl && !imgErr) {
     return (
       <img
-        src={tool.customIconUrl}
+        src={iconUrl}
         alt={tool.name}
         onError={() => setImgErr(true)}
-        className="h-5 w-5 rounded-[6px] object-contain transition-transform group-hover:scale-110"
+        className="h-5 w-5 rounded-[5px] object-contain transition-transform group-hover:scale-110"
       />
     );
   }
 
-  switch (tool.iconKey) {
-    case 'site':
-    case 'globe-gold':
-    case 'globe-silver':
-      return <Compass className="h-[19px] w-[19px] transition-transform group-hover:scale-110" style={{ color: 'var(--accent)' }} />;
-    case 'store':
-    case 'wallet':
-    case 'wallet-silver':
-      return <ShoppingBag className="h-[18px] w-[18px] transition-transform group-hover:scale-110" />;
-    case 'wiki':
-    case 'book':
-      return <BookOpen className="h-[18px] w-[18px] transition-transform group-hover:scale-110" />;
-    default: {
-      const ch = tool.name.trim()[0]?.toUpperCase();
-      return ch ? (
-        <span className="flex h-5 w-5 items-center justify-center rounded-[6px] bg-gradient-to-br from-sky-400/80 to-teal-400/80 text-[11px] font-bold text-slate-950 transition-transform group-hover:scale-110">
-          {ch}
-        </span>
-      ) : (
-        <Link2 className="h-[18px] w-[18px] transition-transform group-hover:scale-110" />
-      );
-    }
-  }
-}
-
-function SocialLinkIcon({ item }: { item: TemplateSocialItem }) {
-  const [imgErr, setImgErr] = useState(false);
-
-  useEffect(() => {
-    setImgErr(false);
-  }, [item.iconUrl]);
-
-  if (!imgErr && item.iconUrl) {
-    return (
-      <img
-        src={item.iconUrl}
-        alt={item.name}
-        onError={() => setImgErr(true)}
-        className="h-5 w-5 object-contain transition-transform group-hover:scale-110"
-      />
-    );
-  }
-  return <Link2 className="h-[18px] w-[18px] transition-transform group-hover:scale-110" />;
+  const ch = tool.name.trim()[0]?.toUpperCase();
+  return ch ? (
+    <span className="flex h-5 w-5 items-center justify-center rounded-[5px] bg-gradient-to-br from-sky-400/80 to-teal-400/80 text-[11px] font-bold text-slate-950 transition-transform group-hover:scale-110">
+      {ch}
+    </span>
+  ) : (
+    <Link2 className="h-[18px] w-[18px] transition-transform group-hover:scale-110" />
+  );
 }

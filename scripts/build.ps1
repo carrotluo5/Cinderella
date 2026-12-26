@@ -20,8 +20,9 @@ if ($hits) {
     exit 1
 }
 
-Write-Host '[build] Build Cinderella.sln (Release x64 -> out\Cinderella)...'
-$outDir = Join-Path $root 'out\Cinderella\'
+Write-Host '[build] Build Cinderella.sln (Release x64 -> release)...'
+$outDir = Join-Path $root 'release\'
+New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 dotnet build (Join-Path $root 'Cinderella.sln') -c Release -p:Platform=x64 "-p:CinderellaOutputPath=$outDir"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 

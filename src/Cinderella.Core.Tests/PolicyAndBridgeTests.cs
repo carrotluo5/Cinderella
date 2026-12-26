@@ -108,18 +108,21 @@ namespace Cinderella.Core.Tests
                 {
                     new() { Id = "sp-cn-site", Name = "国服官网", Url = "https://silverpalace.leyuansu.com/", BuiltIn = true, Visible = true, IconKey = "globe-gold" },
                     new() { Id = "sp-global-pay", Name = "国际服商店", Url = "https://store.elementagames.com/store/silver/index#/", BuiltIn = true, Visible = true, IconKey = "wallet-silver" },
-                    new() { Id = "sp-bwg-wiki", Name = "B站 Wiki", Url = "https://wiki.biligame.com/silverpalace/", BuiltIn = true, Visible = true, IconKey = "book" }
+                    new() { Id = "sp-bwg-wiki", Name = "B站 Wiki", Url = "https://wiki.biligame.com/silverpalace/", BuiltIn = true, Visible = true, IconKey = "book" },
+                    new() { Id = "sp-cn-pay", Name = "国服充值中心", Url = "https://pay.leyuansu.com/store/silver/index#/", BuiltIn = true, Visible = true, IconKey = "store" }
                 }
             };
             ConfigStore.Save(cfg);
             var loaded = ConfigStore.Load();
             Assert.Equal("cn", loaded.Tools.Find(t => t.Id == "sp-cn-site")?.ServerId);
-            Assert.Equal("site", loaded.Tools.Find(t => t.Id == "sp-cn-site")?.IconKey);
-            Assert.Equal("global", loaded.Tools.Find(t => t.Id == "sp-global-pay")?.ServerId);
-            Assert.Equal("store", loaded.Tools.Find(t => t.Id == "sp-global-pay")?.IconKey);
-            Assert.Equal("", loaded.Tools.Find(t => t.Id == "sp-bwg-wiki")?.ServerId);
-            Assert.Equal("wiki", loaded.Tools.Find(t => t.Id == "sp-bwg-wiki")?.IconKey);
-            Assert.Equal(5, loaded.Tools.Count);
+            Assert.Equal("official-site", loaded.Tools.Find(t => t.Id == "sp-cn-site")?.IconKey);
+            Assert.DoesNotContain(loaded.Tools, t => t.Id is "sp-cn-pay" or "sp-global-pay" or "sp-bwg-wiki");
+            Assert.Equal(6, loaded.Tools.Count);
+
+            var cnTools = loaded.Tools.Where(t => string.IsNullOrEmpty(t.ServerId) || t.ServerId == "cn").Select(t => t.Id).ToArray();
+            var glTools = loaded.Tools.Where(t => string.IsNullOrEmpty(t.ServerId) || t.ServerId == "global").Select(t => t.Id).ToArray();
+            Assert.Equal(new[] { "sp-cn-site", "sp-bwiki", "sp-wiki", "sp-tooltip-map" }, cnTools);
+            Assert.Equal(new[] { "sp-global-site", "sp-prydwen", "sp-wiki", "sp-tooltip-map" }, glTools);
         }
 
         [Fact]
@@ -176,33 +179,33 @@ namespace Cinderella.Core.Tests
             {
                 id = "a2",
                 method = "tools.reorder",
-                @params = new { orderedIds = new[] { "sp-cn-pay", "sp-cn-site", added.Id } }
+                @params = new { orderedIds = new[] { "sp-bwiki", "sp-cn-site", added.Id } }
             }));
             Assert.True(reorderRes.Ok);
             var afterReorder = ConfigStore.Load().Tools;
             Assert.Equal(glBefore, afterReorder.Where(t => t.ServerId == "global").Select(t => t.Id).ToArray());
-            var cnSubset = afterReorder.Where(t => t.Id == "sp-cn-pay" || t.Id == "sp-cn-site" || t.Id == added.Id).Select(t => t.Id).ToArray();
-            Assert.Equal(new[] { "sp-cn-pay", "sp-cn-site", added.Id }, cnSubset);
+            var cnSubset = afterReorder.Where(t => t.Id == "sp-bwiki" || t.Id == "sp-cn-site" || t.Id == added.Id).Select(t => t.Id).ToArray();
+            Assert.Equal(new[] { "sp-bwiki", "sp-cn-site", added.Id }, cnSubset);
 
             // Hide and re-show built-in at insertIndex 0 for CN.
             var hideRes = await proc.ProcessJsonAsync(JsonSerializer.Serialize(new
             {
                 id = "a3",
                 method = "tools.setVisible",
-                @params = new { id = "sp-bwg-wiki", visible = false }
+                @params = new { id = "sp-wiki", visible = false }
             }));
             Assert.True(hideRes.Ok);
-            Assert.False(ConfigStore.Load().Tools.Find(t => t.Id == "sp-bwg-wiki")!.Visible);
+            Assert.False(ConfigStore.Load().Tools.Find(t => t.Id == "sp-wiki")!.Visible);
 
             var showRes = await proc.ProcessJsonAsync(JsonSerializer.Serialize(new
             {
                 id = "a4",
                 method = "tools.setVisible",
-                @params = new { id = "sp-bwg-wiki", visible = true, serverId = "cn", insertIndex = 0 }
+                @params = new { id = "sp-wiki", visible = true, serverId = "cn", insertIndex = 0 }
             }));
             Assert.True(showRes.Ok);
             var cnVisible = ConfigStore.Load().Tools.Where(t => t.Visible && (string.IsNullOrEmpty(t.ServerId) || t.ServerId == "cn")).ToList();
-            Assert.Equal("sp-bwg-wiki", cnVisible[0].Id);
+            Assert.Equal("sp-wiki", cnVisible[0].Id);
 
             // Hide sp-cn-site, then scoped reset CN restores built-ins while preserving custom tool.
             await proc.ProcessJsonAsync(JsonSerializer.Serialize(new { id = "a5", method = "tools.setVisible", @params = new { id = "sp-cn-site", visible = false } }));

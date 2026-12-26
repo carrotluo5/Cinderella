@@ -36,7 +36,7 @@ This guide is for maintainers and coding agents. Player-facing installation and 
 - **Test isolation**: Never touch live `D:\SilverPalaceLauncherCN`, `D:\SilverPalaceLauncherGlobal`, or `%LocalAppData%\Cinderella` in unit tests; always use temp directories and `CINDERELLA_CONFIG_DIR`.
 
 ### 1.5 Build Output & Single-Instance Mutex
-- Routine builds write to `out\Cinderella\Cinderella.exe`; never leave `src\Cinderella.Host\bin\` behind.
+- Routine local test builds write to `release\Cinderella.exe` (gitignored). **Never** modify, overwrite, or kill processes running from the user's installed copy at `D:\Software\GameTools\Cinderella`. Never leave `src\Cinderella.Host\bin\` behind.
 - Single-instance mutex is `Local\Cinderella.SingleInstance` (matched across `Program.cs`, `AppUpdateWorker.cs`, and `installer\Cinderella.iss`).
 - Release packaging (`scripts/package-release.ps1`) requires self-contained `win-x64` output (`-p:CinderellaReleaseBuild=true`) and excludes runtime folders (`logs`, `config.json`, `playtime.json`, `WebView2`, `CustomMedia`, `CustomToolIcons`, `accounts`, `AccountSnapshots`).
 
@@ -56,7 +56,7 @@ installer/
 scripts/
   build.ps1                            # Frontend tests/build -> blur check -> Release x64 build -> Core xUnit
   package-release.ps1                  # Emits -setup.exe, -update.zip, -update.zip.sha256, latest.json
-  build-icon.py                        # Generates 7-frame squircle cinderella.ico & PNG assets from Ashley portrait
+  build-icon.py                        # Generates 7-frame squircle cinderella.ico & PNG assets from HD Ashley illustration
 docs/
   DEVELOPMENT.md                       # Maintainer and agent specification (this file)
   cinderella-icon.png                  # 256×256 squircle icon preview
