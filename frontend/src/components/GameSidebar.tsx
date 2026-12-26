@@ -41,12 +41,12 @@ export function GameSidebar() {
             if (e.button === 0) void rpc('window.drag');
           }}
         >
-          <div data-testid="sidebar-app-icon" className="h-12 w-12">
-            <CinderellaAvatar className="h-12 w-12" />
+          <div data-testid="sidebar-app-icon" className="h-[64px] w-[64px]">
+            <CinderellaAvatar className="h-[64px] w-[64px]" />
           </div>
           {appInfo?.isElevated && (
             <span
-              className="absolute right-4 top-0 h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_6px_#34d399]"
+              className="absolute right-2.5 top-0.5 h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_6px_#34d399]"
               title="管理员权限运行中"
             />
           )}

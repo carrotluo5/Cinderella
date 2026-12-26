@@ -81,10 +81,10 @@ let previewSettings: UiPreferences = {
 let previewTools: QuickTool[] = [
   { id: 'sp-cn-site', name: '国服官网', url: 'https://silverpalace.leyuansu.com/', builtIn: true, visible: true, iconKey: 'official-site', customIconUrl: '', serverId: 'cn' },
   { id: 'sp-global-site', name: '国际服官网', url: 'https://silverpalace.elementagames.com/', builtIn: true, visible: true, iconKey: 'official-site', customIconUrl: '', serverId: 'global' },
-  { id: 'sp-bwiki', name: '白银之城 BWIKI', url: 'https://wiki.biligame.com/byzc/', builtIn: true, visible: true, iconKey: 'bwiki', customIconUrl: '', serverId: 'cn' },
   { id: 'sp-prydwen', name: 'Prydwen 攻略库', url: 'https://www.prydwen.gg/silver-palace/', builtIn: true, visible: true, iconKey: 'prydwen', customIconUrl: '', serverId: 'global' },
   { id: 'sp-wiki', name: '白银之城 Wiki', url: 'https://sp.csxylic.com/', builtIn: true, visible: true, iconKey: 'spwiki', customIconUrl: '', serverId: '' },
-  { id: 'sp-tooltip-map', name: 'Tooltip 互动地图', url: 'https://tooltip.gg/silver-palace/map/', builtIn: true, visible: true, iconKey: 'tooltip-map', customIconUrl: '', serverId: '' },
+  { id: 'sp-gucia-map', name: 'Gucia 互动地图', url: 'https://gucia-library.pages.dev/', builtIn: true, visible: true, iconKey: 'gucia-map', customIconUrl: '', serverId: 'cn' },
+  { id: 'sp-tooltip-map', name: 'Tooltip 互动地图', url: 'https://tooltip.gg/silver-palace/map/', builtIn: true, visible: true, iconKey: 'tooltip-map', customIconUrl: '', serverId: 'global' },
 ];
 
 export async function handlePreviewRpc(method: string, params?: Record<string, unknown>): Promise<unknown> {

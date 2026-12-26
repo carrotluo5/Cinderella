@@ -1,7 +1,7 @@
 import avatarUrl from '../assets/cinderella-avatar.png';
 import silverPalaceIcon from '../assets/silverpalace-icon.png';
 
-export function CinderellaAvatar({ className = 'h-12 w-12' }: { className?: string }) {
+export function CinderellaAvatar({ className = 'h-[64px] w-[64px]' }: { className?: string }) {
   return (
     <img
       src={avatarUrl}

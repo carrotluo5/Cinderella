@@ -620,7 +620,7 @@ export function ManageToolsModal() {
                         void runProbe(trimmed);
                       }
                     }}
-                    placeholder="网站地址，如 https://wiki.biligame.com/byzc/"
+                    placeholder="网站地址，如 https://gucia-library.pages.dev/"
                     className="h-9 min-w-0 flex-1 rounded-[8px] border border-white/10 bg-black/25 px-3 text-xs text-white placeholder:text-zinc-500 focus:border-[var(--accent)] focus:outline-none"
                   />
                   <button

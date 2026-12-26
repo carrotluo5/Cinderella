@@ -109,20 +109,26 @@ namespace Cinderella.Core.Tests
                     new() { Id = "sp-cn-site", Name = "国服官网", Url = "https://silverpalace.leyuansu.com/", BuiltIn = true, Visible = true, IconKey = "globe-gold" },
                     new() { Id = "sp-global-pay", Name = "国际服商店", Url = "https://store.elementagames.com/store/silver/index#/", BuiltIn = true, Visible = true, IconKey = "wallet-silver" },
                     new() { Id = "sp-bwg-wiki", Name = "B站 Wiki", Url = "https://wiki.biligame.com/silverpalace/", BuiltIn = true, Visible = true, IconKey = "book" },
-                    new() { Id = "sp-cn-pay", Name = "国服充值中心", Url = "https://pay.leyuansu.com/store/silver/index#/", BuiltIn = true, Visible = true, IconKey = "store" }
+                    new() { Id = "sp-cn-pay", Name = "国服充值中心", Url = "https://pay.leyuansu.com/store/silver/index#/", BuiltIn = true, Visible = true, IconKey = "store" },
+                    new() { Id = "sp-bwiki", Name = "白银之城 BWIKI", Url = "https://wiki.biligame.com/byzc/", BuiltIn = true, Visible = true, IconKey = "bwiki", ServerId = "cn" },
+                    new() { Id = "sp-tooltip-map", Name = "Tooltip 互动地图", Url = "https://tooltip.gg/silver-palace/map/", BuiltIn = true, Visible = true, IconKey = "tooltip-map", ServerId = "" }
                 }
             };
             ConfigStore.Save(cfg);
             var loaded = ConfigStore.Load();
             Assert.Equal("cn", loaded.Tools.Find(t => t.Id == "sp-cn-site")?.ServerId);
             Assert.Equal("official-site", loaded.Tools.Find(t => t.Id == "sp-cn-site")?.IconKey);
-            Assert.DoesNotContain(loaded.Tools, t => t.Id is "sp-cn-pay" or "sp-global-pay" or "sp-bwg-wiki");
+            Assert.Equal("global", loaded.Tools.Find(t => t.Id == "sp-tooltip-map")?.ServerId);
+            Assert.DoesNotContain(loaded.Tools, t => t.Id is "sp-cn-pay" or "sp-global-pay" or "sp-bwg-wiki" or "sp-bwiki");
             Assert.Equal(6, loaded.Tools.Count);
 
             var cnTools = loaded.Tools.Where(t => string.IsNullOrEmpty(t.ServerId) || t.ServerId == "cn").Select(t => t.Id).ToArray();
             var glTools = loaded.Tools.Where(t => string.IsNullOrEmpty(t.ServerId) || t.ServerId == "global").Select(t => t.Id).ToArray();
-            Assert.Equal(new[] { "sp-cn-site", "sp-bwiki", "sp-wiki", "sp-tooltip-map" }, cnTools);
-            Assert.Equal(new[] { "sp-global-site", "sp-prydwen", "sp-wiki", "sp-tooltip-map" }, glTools);
+            Assert.Equal(new[] { "sp-cn-site", "sp-wiki", "sp-gucia-map" }, cnTools);
+            Assert.Equal(new[] { "sp-tooltip-map", "sp-global-site", "sp-prydwen", "sp-wiki" }, glTools);
+            Assert.Equal(
+                new[] { "sp-global-site", "sp-prydwen", "sp-wiki", "sp-tooltip-map" },
+                ConfigStore.DefaultTools().Where(t => string.IsNullOrEmpty(t.ServerId) || t.ServerId == "global").Select(t => t.Id).ToArray());
         }
 
         [Fact]
@@ -179,13 +185,13 @@ namespace Cinderella.Core.Tests
             {
                 id = "a2",
                 method = "tools.reorder",
-                @params = new { orderedIds = new[] { "sp-bwiki", "sp-cn-site", added.Id } }
+                @params = new { orderedIds = new[] { "sp-gucia-map", "sp-cn-site", added.Id } }
             }));
             Assert.True(reorderRes.Ok);
             var afterReorder = ConfigStore.Load().Tools;
             Assert.Equal(glBefore, afterReorder.Where(t => t.ServerId == "global").Select(t => t.Id).ToArray());
-            var cnSubset = afterReorder.Where(t => t.Id == "sp-bwiki" || t.Id == "sp-cn-site" || t.Id == added.Id).Select(t => t.Id).ToArray();
-            Assert.Equal(new[] { "sp-bwiki", "sp-cn-site", added.Id }, cnSubset);
+            var cnSubset = afterReorder.Where(t => t.Id == "sp-gucia-map" || t.Id == "sp-cn-site" || t.Id == added.Id).Select(t => t.Id).ToArray();
+            Assert.Equal(new[] { "sp-gucia-map", "sp-cn-site", added.Id }, cnSubset);
 
             // Hide and re-show built-in at insertIndex 0 for CN.
             var hideRes = await proc.ProcessJsonAsync(JsonSerializer.Serialize(new

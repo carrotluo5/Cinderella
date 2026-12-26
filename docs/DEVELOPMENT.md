@@ -56,10 +56,10 @@ installer/
 scripts/
   build.ps1                            # Frontend tests/build -> blur check -> Release x64 build -> Core xUnit
   package-release.ps1                  # Emits -setup.exe, -update.zip, -update.zip.sha256, latest.json
-  build-icon.py                        # Generates 7-frame squircle cinderella.ico & PNG assets from HD Ashley illustration
+  build-icon.py                        # Generates 7-frame squircle cinderella.ico & 512×512 PNGs from 1024×1024 SR Ashley close-up (ashley-assistant-sr.png)
 docs/
   DEVELOPMENT.md                       # Maintainer and agent specification (this file)
-  cinderella-icon.png                  # 256×256 squircle icon preview
+  cinderella-icon.png                  # 512×512 squircle icon preview
 frontend/                              # React 19 + TypeScript + Tailwind v4 + Vite 6
   tests/                               # Node test runner (node tests/run.mjs)
   src/

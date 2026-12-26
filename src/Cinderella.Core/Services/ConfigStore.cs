@@ -151,7 +151,8 @@ namespace Cinderella.Core.Services
                 {
                     "sp-cn-pay",
                     "sp-global-pay",
-                    "sp-bwg-wiki"
+                    "sp-bwg-wiki",
+                    "sp-bwiki"
                 };
                 cfg.Tools.RemoveAll(t => t.BuiltIn && retiredIds.Contains(t.Id));
 
@@ -161,8 +162,7 @@ namespace Cinderella.Core.Services
                 {
                     if (tool.BuiltIn && defaultById.TryGetValue(tool.Id, out var def))
                     {
-                        if (string.IsNullOrWhiteSpace(tool.ServerId))
-                            tool.ServerId = def.ServerId;
+                        tool.ServerId = def.ServerId;
                         if (string.IsNullOrWhiteSpace(tool.Url))
                             tool.Url = def.Url;
                         tool.IconKey = tool.IconKey switch
@@ -210,16 +210,6 @@ namespace Cinderella.Core.Services
             },
             new QuickToolEntry
             {
-                Id = "sp-bwiki",
-                Name = "白银之城 BWIKI",
-                Url = "https://wiki.biligame.com/byzc/",
-                BuiltIn = true,
-                Visible = true,
-                IconKey = "bwiki",
-                ServerId = "cn"
-            },
-            new QuickToolEntry
-            {
                 Id = "sp-prydwen",
                 Name = "Prydwen 攻略库",
                 Url = "https://www.prydwen.gg/silver-palace/",
@@ -240,13 +230,23 @@ namespace Cinderella.Core.Services
             },
             new QuickToolEntry
             {
+                Id = "sp-gucia-map",
+                Name = "Gucia 互动地图",
+                Url = "https://gucia-library.pages.dev/",
+                BuiltIn = true,
+                Visible = true,
+                IconKey = "gucia-map",
+                ServerId = "cn"
+            },
+            new QuickToolEntry
+            {
                 Id = "sp-tooltip-map",
                 Name = "Tooltip 互动地图",
                 Url = "https://tooltip.gg/silver-palace/map/",
                 BuiltIn = true,
                 Visible = true,
                 IconKey = "tooltip-map",
-                ServerId = ""
+                ServerId = "global"
             }
         };
 

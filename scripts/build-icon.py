@@ -1,18 +1,18 @@
-"""Build Cinderella multi-resolution squircle ICO and UI avatar PNGs from HD Ashley (blue assistant) illustration."""
+"""Build Cinderella multi-resolution squircle ICO and UI avatar PNGs from super-resolved Ashley close-up."""
 import io
 import struct
 from pathlib import Path
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
-SRC = ROOT / "assets" / "ashley-assistant-hd.webp"
+SRC = ROOT / "assets" / "ashley-assistant-sr.png"
 ICO_OUT = ROOT / "src" / "Cinderella.Host" / "Assets" / "cinderella.ico"
 PNG_DOCS = ROOT / "docs" / "cinderella-icon.png"
 PNG_UI = ROOT / "frontend" / "src" / "assets" / "cinderella-avatar.png"
 
 
-def make_squircle_icon(size: int = 512) -> Image.Image:
-    # Background radial/linear sapphire-obsidian Victorian gradient
+def make_sapphire_bg(size: int) -> Image.Image:
+    """Sapphire-obsidian radial/linear Victorian gradient fallback for transparent portraits."""
     bg = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     px = bg.load()
     cx = cy = (size - 1) / 2.0
@@ -27,36 +27,21 @@ def make_squircle_icon(size: int = 512) -> Image.Image:
             g = int(29 + (66 - 29) * t + max(0.0, 1.0 - d) * 42)
             b = int(47 + (110 - 47) * t + max(0.0, 1.0 - d) * 60)
             px[x, y] = (min(255, r), min(255, g), min(255, b), 255)
+    return bg
 
-    # Crop Ashley's head + beret + upper collar from the 1920x1920 native transparent illustration
-    portrait = Image.open(SRC).convert("RGBA")
-    pw, ph = portrait.size
-    if pw >= 1200 and ph >= 1200:
-        sx = pw / 1920.0
-        sy = ph / 1920.0
-        crop_box = (int(835 * sx), int(132 * sy), int(1255 * sx), int(552 * sy))
-        portrait = portrait.crop(crop_box)
+
+def make_squircle_icon(size: int = 1024, pad_ratio: float = 0.03) -> Image.Image:
+    portrait = Image.open(SRC).convert("RGBA").resize((size, size), Image.Resampling.LANCZOS)
+    min_alpha, _ = portrait.getchannel("A").getextrema()
+    if min_alpha < 255:
+        comp = make_sapphire_bg(size)
+        comp.alpha_composite(portrait, (0, 0))
     else:
-        side = int(min(pw, ph) * 0.90)
-        left = max(0, (pw - side) // 2)
-        top = max(0, (ph - side) // 2 - int(ph * 0.015))
-        portrait = portrait.crop((left, top, left + side, top + side))
-
-    portrait_sz = int(size * 0.95)
-    portrait = portrait.resize((portrait_sz, portrait_sz), Image.Resampling.LANCZOS)
-    # Subtle sharpening on RGB while preserving clean alpha edge
-    rgb = portrait.convert("RGB").filter(ImageFilter.UnsharpMask(radius=0.8, percent=55, threshold=3))
-    r_ch, g_ch, b_ch = rgb.split()
-    a_ch = portrait.split()[3]
-    portrait = Image.merge("RGBA", (r_ch, g_ch, b_ch, a_ch))
-
-    comp = bg.copy()
-    offset = (size - portrait.width) // 2
-    comp.alpha_composite(portrait, (offset, offset))
+        comp = portrait
 
     # Large-R-corner square (squircle-like) mask at 2x supersampling
-    pad = int(size * 0.03)
-    radius = int(size * 0.22)
+    pad = int(round(size * pad_ratio))
+    radius = int(round(size * 0.22))
     ss = size * 2
     mask_ss = Image.new("L", (ss, ss), 0)
     md = ImageDraw.Draw(mask_ss)
@@ -70,7 +55,7 @@ def make_squircle_icon(size: int = 512) -> Image.Image:
     out = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     out.paste(comp, (0, 0), mask)
 
-    # Crisp subtle silver-blue rounded-rect rim + faint inner warm accent line
+    # Crisp silver-blue outer rounded-rect rim + faint inner warm-gold accent line
     ring_ss = Image.new("RGBA", (ss, ss), (0, 0, 0, 0))
     rd = ImageDraw.Draw(ring_ss)
     stroke = max(4, int(size * 0.016) * 2)
@@ -103,15 +88,18 @@ def main() -> None:
     PNG_DOCS.parent.mkdir(parents=True, exist_ok=True)
     PNG_UI.parent.mkdir(parents=True, exist_ok=True)
 
-    master = make_squircle_icon(512)
-    preview = master.resize((256, 256), Image.Resampling.LANCZOS)
+    # Flush squircle (no outer transparent padding) for crisp HiDPI UI & docs preview
+    ui_master = make_squircle_icon(1024, pad_ratio=0.0)
+    preview = ui_master.resize((512, 512), Image.Resampling.LANCZOS)
     preview.save(PNG_DOCS, format="PNG")
     preview.save(PNG_UI, format="PNG")
 
+    # Slightly padded squircle for Windows taskbar/explorer ICO
+    ico_master = make_squircle_icon(1024, pad_ratio=0.03)
     sizes = [16, 24, 32, 48, 64, 128, 256]
     frames: list[tuple[int, bytes]] = []
     for sz in sizes:
-        img = master.resize((sz, sz), Image.Resampling.LANCZOS)
+        img = ico_master.resize((sz, sz), Image.Resampling.LANCZOS)
         buf = io.BytesIO()
         img.save(buf, format="PNG")
         frames.append((sz, buf.getvalue()))

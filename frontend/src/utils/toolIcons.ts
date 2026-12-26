@@ -1,6 +1,6 @@
 import silverPalaceIcon from '../assets/silverpalace-icon.png';
-import bwikiIcon from '../assets/tools/bwiki.png';
 import spwikiIcon from '../assets/tools/spwiki.png';
+import guciaMapIcon from '../assets/tools/gucia-map.png';
 import tooltipMapIcon from '../assets/tools/tooltip-map.png';
 import prydwenIcon from '../assets/tools/prydwen.png';
 
@@ -11,12 +11,12 @@ export function getBuiltInToolIconUrl(iconKey?: string): string {
     case 'globe-gold':
     case 'globe-silver':
       return silverPalaceIcon;
-    case 'bwiki':
+    case 'spwiki':
     case 'wiki':
     case 'book':
-      return bwikiIcon;
-    case 'spwiki':
       return spwikiIcon;
+    case 'gucia-map':
+      return guciaMapIcon;
     case 'tooltip-map':
       return tooltipMapIcon;
     case 'prydwen':
