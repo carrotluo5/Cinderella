@@ -14,7 +14,9 @@ export function TitleBar() {
   const [refreshing, setRefreshing] = useState(false);
 
   const isGlobal = server?.serverId === 'global';
-  const badgeLabel = isGlobal ? '国际服' : '国服';
+  const badgeLabel =
+    server?.shortLabel ||
+    (isGlobal ? '国际服' : server?.serverId === 'bilibili' ? 'B服' : '官服');
   const gameTitle = isGlobal ? 'Silver Palace' : '白银之城';
   const displayVersion = server?.hotfixVersion || server?.packageVersion || '';
 

@@ -56,7 +56,12 @@ export function GameSidebar() {
         <div className="flex w-full flex-1 flex-col items-center justify-center gap-3 overflow-y-auto px-2 py-2">
           {servers.map((server) => {
             const active = server.serverId === selectedServerId;
-            const microTag = server.serverId === 'global' ? '国际' : '国服';
+            const microTag =
+              server.serverId === 'global'
+                ? '国际'
+                : server.serverId === 'bilibili'
+                  ? 'B服'
+                  : '官服';
 
             return (
               <div key={server.serverId} className="relative flex w-full justify-center">

@@ -186,6 +186,19 @@ namespace Cinderella.Core.Services
             return cfg;
         }
 
+        public static bool MatchesServerScope(string toolServerId, string activeServerId)
+        {
+            if (string.IsNullOrWhiteSpace(toolServerId) || string.IsNullOrWhiteSpace(activeServerId))
+                return true;
+            var target = activeServerId.Trim();
+            foreach (var part in toolServerId.Split(',', StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (string.Equals(part.Trim(), target, StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+            return false;
+        }
+
         public static List<QuickToolEntry> DefaultTools() => new()
         {
             new QuickToolEntry
@@ -196,7 +209,7 @@ namespace Cinderella.Core.Services
                 BuiltIn = true,
                 Visible = true,
                 IconKey = "official-site",
-                ServerId = "cn"
+                ServerId = "cn,bilibili"
             },
             new QuickToolEntry
             {
@@ -236,7 +249,7 @@ namespace Cinderella.Core.Services
                 BuiltIn = true,
                 Visible = true,
                 IconKey = "gucia-map",
-                ServerId = "cn"
+                ServerId = "cn,bilibili"
             },
             new QuickToolEntry
             {

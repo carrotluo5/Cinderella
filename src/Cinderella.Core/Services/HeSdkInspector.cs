@@ -164,6 +164,28 @@ namespace Cinderella.Core.Services
             }
         }
 
+        public static (string GameServerId, string RoleId) ReadGameServerAndRole(string heSdkDir)
+        {
+            if (string.IsNullOrWhiteSpace(heSdkDir) || !Directory.Exists(heSdkDir))
+                return ("", "");
+            var dataDir = Path.Combine(heSdkDir, "Data");
+            var kvPath = Path.Combine(dataDir, "HeSDK");
+            var crcPath = Path.Combine(dataDir, "HeSDK.crc");
+            if (!File.Exists(kvPath) || !File.Exists(crcPath))
+                return ("", "");
+            try
+            {
+                var items = HeSdkKvParser.Parse(ReadFileShared(kvPath), ReadFileShared(crcPath));
+                var serverId = items.TryGetValue(GameServerIdEntry, out var sBytes) ? HeSdkKvParser.DecodeString(sBytes) : "";
+                var roleId = items.TryGetValue(GameRoleIdEntry, out var rBytes) ? HeSdkKvParser.DecodeString(rBytes) : "";
+                return (serverId ?? "", roleId ?? "");
+            }
+            catch
+            {
+                return ("", "");
+            }
+        }
+
         public static string ComputeSdkUidHash(string rawSdkUid)
         {
             if (string.IsNullOrWhiteSpace(rawSdkUid)) return "";

@@ -66,7 +66,8 @@ namespace Cinderella.Core.Services
             foreach (var regPath in ReadUninstallLocations(def.RegistryKeyName))
             {
                 launcherSeeds.Add(regPath);
-                gameSeeds.Add(Path.Combine(regPath, "Silver Palace"));
+                foreach (var sub in def.GameSubfolders ?? Array.Empty<string>())
+                    gameSeeds.Add(Path.Combine(regPath, sub));
                 gameSeeds.Add(regPath);
             }
 
@@ -74,7 +75,8 @@ namespace Cinderella.Core.Services
             foreach (var root in EnumerateCandidateLauncherRoots(def.LauncherFolderName))
             {
                 launcherSeeds.Add(root);
-                gameSeeds.Add(Path.Combine(root, "Silver Palace"));
+                foreach (var sub in def.GameSubfolders ?? Array.Empty<string>())
+                    gameSeeds.Add(Path.Combine(root, sub));
             }
 
             var gameRoot = gameSeeds
@@ -159,7 +161,9 @@ namespace Cinderella.Core.Services
                 var candidates = new[]
                 {
                     current,
-                    Path.Combine(current, "Silver Palace")
+                    Path.Combine(current, "Silver Palace"),
+                    Path.Combine(current, "Game", "Silver Palace BiliBili"),
+                    Path.Combine(current, "Silver Palace BiliBili")
                 };
                 foreach (var c in candidates)
                 {
@@ -337,16 +341,31 @@ namespace Cinderella.Core.Services
         public static void EnsureServersInitialized()
         {
             var cfg = ConfigStore.Load();
-            if (cfg.Servers.Count > 0) return;
+            var existingIds = cfg.Servers
+                .Select(s => s.ServerId)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var missingDefs = ServerCatalog.All
+                .Where(d => !existingIds.Contains(d.ServerId))
+                .ToList();
+            if (missingDefs.Count == 0) return;
 
-            var discovered = DiscoverAll();
+            var discoveredById = new Dictionary<string, DiscoveredServer>(StringComparer.OrdinalIgnoreCase);
+            foreach (var def in missingDefs)
+            {
+                var found = DiscoverServer(def);
+                if (found != null) discoveredById[def.ServerId] = found;
+            }
+
+            var isFresh = cfg.Servers.Count == 0;
             ConfigStore.Update(c =>
             {
-                if (c.Servers.Count > 0) return;
+                var present = c.Servers.ToDictionary(s => s.ServerId, StringComparer.OrdinalIgnoreCase);
+                var addedAny = false;
                 foreach (var def in ServerCatalog.All)
                 {
-                    var found = discovered.FirstOrDefault(d => d.ServerId == def.ServerId);
-                    c.Servers.Add(new ServerEntry
+                    if (present.ContainsKey(def.ServerId)) continue;
+                    discoveredById.TryGetValue(def.ServerId, out var found);
+                    present[def.ServerId] = new ServerEntry
                     {
                         ServerId = def.ServerId,
                         DisplayName = def.DisplayName,
@@ -355,11 +374,26 @@ namespace Cinderella.Core.Services
                         LaunchMode = "direct",
                         GraphicsApi = "auto",
                         AccountSwitchEnabled = true
-                    });
+                    };
+                    addedAny = true;
                 }
 
-                var firstInstalled = c.Servers.FirstOrDefault(s => !string.IsNullOrEmpty(s.GameRootPath));
-                if (firstInstalled != null) c.Preferences.SelectedServerId = firstInstalled.ServerId;
+                if (!addedAny) return;
+
+                var ordered = new List<ServerEntry>(present.Count);
+                foreach (var def in ServerCatalog.All)
+                {
+                    if (present.Remove(def.ServerId, out var entry))
+                        ordered.Add(entry);
+                }
+                ordered.AddRange(present.Values);
+                c.Servers = ordered;
+
+                if (isFresh)
+                {
+                    var firstInstalled = c.Servers.FirstOrDefault(s => !string.IsNullOrEmpty(s.GameRootPath));
+                    if (firstInstalled != null) c.Preferences.SelectedServerId = firstInstalled.ServerId;
+                }
             });
         }
 

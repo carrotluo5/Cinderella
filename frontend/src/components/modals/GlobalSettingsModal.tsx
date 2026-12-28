@@ -85,7 +85,7 @@ export function GlobalSettingsModal() {
         {tab === 'appearance' && (
           <div className="grid grid-cols-3 gap-3 text-xs">
             {([
-              ['server', '跟随当前区服', '国服厄什栗苍蓝 / 国际服白银香槟金'],
+              ['server', '跟随当前区服', '官服苍蓝 / B服粉樱 / 国际服香槟金'],
               ['azure', '固定厄什栗苍蓝', '#84BDF7 蓝色助手形态色调'],
               ['champagne', '固定白银香槟金', '#E8D5A3 维多利亚怀表色调'],
             ] as const).map(([mode, title, desc]) => {
@@ -149,7 +149,7 @@ export function GlobalSettingsModal() {
               版本 v{appInfo?.version ?? __CINDERELLA_VERSION__}
             </div>
             <p className="max-w-lg text-xs leading-relaxed text-zinc-400">
-              面向《白银之城》（Silver Palace）PC 端的双服统一管理与 HeSDK 多账号快照切换工具。本项目基于开源项目{' '}
+              面向《白银之城》（Silver Palace）PC 端的三服统一管理（国服官服 / B服 / 国际服）与多账号快照切换工具。本项目基于开源项目{' '}
               <button
                 type="button"
                 className="underline decoration-white/30 underline-offset-2 transition hover:text-white"

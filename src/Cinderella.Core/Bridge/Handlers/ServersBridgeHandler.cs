@@ -54,8 +54,22 @@ namespace Cinderella.Core.Bridge.Handlers
                     var kind = BridgeArgReader.GetString(args, "kind") ?? "game";
                     var summary = GameProcessService.BuildServerSummary(serverId);
                     var target = kind == "launcher" ? summary.LauncherRootPath : summary.GameRootPath;
-                    if (kind == "hesdk" && !string.IsNullOrEmpty(summary.GameRootPath))
-                        target = SilverPalaceDiscoveryService.GetHeSdkDir(ServerCatalog.GetRequired(serverId), summary.GameRootPath);
+                    if (kind == "hesdk")
+                    {
+                        var def = ServerCatalog.GetRequired(serverId);
+                        if (def.AccountProvider == AccountProviderKind.BilibiliPcSdk)
+                        {
+                            var biliDir = BilibiliAccountService.GetLiveCacheDir(def);
+                            if (Directory.Exists(biliDir))
+                                target = biliDir;
+                            else if (!string.IsNullOrEmpty(summary.GameRootPath))
+                                target = SilverPalaceDiscoveryService.GetHeSdkDir(def, summary.GameRootPath);
+                        }
+                        else if (!string.IsNullOrEmpty(summary.GameRootPath))
+                        {
+                            target = SilverPalaceDiscoveryService.GetHeSdkDir(def, summary.GameRootPath);
+                        }
+                    }
                     if (string.IsNullOrWhiteSpace(target) || !Directory.Exists(target))
                         throw new DirectoryNotFoundException("目录不存在，请先绑定有效的安装路径。");
                     ctx.OpenFolder(target);

@@ -121,16 +121,66 @@ namespace Cinderella.Core.Services
                 envSet.Single());
         }
 
-        public static string ResolveDeviceUdid(ServerDefinition def, string overrideUdid = null)
+        public static string ResolveDeviceUdid(ServerDefinition def, string overrideUdid = null, string versionedLauncherExePath = null)
         {
             if (!string.IsNullOrWhiteSpace(overrideUdid))
                 return overrideUdid.Trim();
 
+            var fromReg = TryReadDeviceUdidFromRegistry(def.RegistryKeyName);
+            if (!string.IsNullOrWhiteSpace(fromReg))
+                return fromReg;
+
+            var fromMeta = TryReadUdidFromMonitorMeta(versionedLauncherExePath);
+            if (!string.IsNullOrWhiteSpace(fromMeta))
+                return fromMeta;
+
+            if (string.Equals(def.ServerId, ServerCatalog.BilibiliId, StringComparison.OrdinalIgnoreCase))
+            {
+                var fromCnReg = TryReadDeviceUdidFromRegistry(ServerCatalog.Cn.RegistryKeyName);
+                if (!string.IsNullOrWhiteSpace(fromCnReg))
+                    return fromCnReg;
+            }
+
+            var generated = Convert.ToHexString(RandomNumberGenerator.GetBytes(18)).ToLowerInvariant();
+            ConfigStore.Update(c =>
+            {
+                var s = c.Servers.FirstOrDefault(x => string.Equals(x.ServerId, def.ServerId, StringComparison.OrdinalIgnoreCase));
+                if (s != null && string.IsNullOrWhiteSpace(s.DeviceUdidOverride))
+                    s.DeviceUdidOverride = generated;
+            });
+            return generated;
+        }
+
+        internal static string TryReadUdidFromMonitorMeta(string versionedLauncherExePath)
+        {
+            if (string.IsNullOrWhiteSpace(versionedLauncherExePath)) return null;
+            try
+            {
+                var dir = Path.GetDirectoryName(versionedLauncherExePath);
+                if (string.IsNullOrEmpty(dir)) return null;
+                var metaPath = Path.Combine(dir, "hesdk_monitor_meta.json");
+                if (!File.Exists(metaPath)) return null;
+                using var doc = JsonDocument.Parse(File.ReadAllText(metaPath, Encoding.UTF8));
+                if (doc.RootElement.ValueKind == JsonValueKind.Object &&
+                    doc.RootElement.TryGetProperty("udid", out var udidProp) &&
+                    udidProp.ValueKind == JsonValueKind.String)
+                {
+                    var val = udidProp.GetString()?.Trim();
+                    return string.IsNullOrWhiteSpace(val) ? null : val;
+                }
+            }
+            catch { }
+            return null;
+        }
+
+        private static string TryReadDeviceUdidFromRegistry(string registryKeyName)
+        {
+            if (string.IsNullOrWhiteSpace(registryKeyName)) return null;
             var registryPaths = new[]
             {
-                (RegistryHive.LocalMachine, RegistryView.Registry64, @"SOFTWARE\Happyelements\" + def.RegistryKeyName),
-                (RegistryHive.LocalMachine, RegistryView.Registry32, @"SOFTWARE\Happyelements\" + def.RegistryKeyName),
-                (RegistryHive.CurrentUser, RegistryView.Default, @"SOFTWARE\happyelements\" + def.RegistryKeyName)
+                (RegistryHive.LocalMachine, RegistryView.Registry64, @"SOFTWARE\Happyelements\" + registryKeyName),
+                (RegistryHive.LocalMachine, RegistryView.Registry32, @"SOFTWARE\Happyelements\" + registryKeyName),
+                (RegistryHive.CurrentUser, RegistryView.Default, @"SOFTWARE\happyelements\" + registryKeyName)
             };
 
             foreach (var (hive, view, subKey) in registryPaths)
@@ -144,15 +194,7 @@ namespace Cinderella.Core.Services
                 }
                 catch { }
             }
-
-            var generated = Convert.ToHexString(RandomNumberGenerator.GetBytes(18)).ToLowerInvariant();
-            ConfigStore.Update(c =>
-            {
-                var s = c.Servers.FirstOrDefault(x => string.Equals(x.ServerId, def.ServerId, StringComparison.OrdinalIgnoreCase));
-                if (s != null && string.IsNullOrWhiteSpace(s.DeviceUdidOverride))
-                    s.DeviceUdidOverride = generated;
-            });
-            return generated;
+            return null;
         }
 
         public static string ResolveMacAddress()

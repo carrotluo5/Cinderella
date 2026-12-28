@@ -25,13 +25,24 @@ const CHAMPAGNE_THEME: ThemeTokens = {
   badgeText: '#F2E4BD',
 };
 
+const SAKURA_THEME: ThemeTokens = {
+  accent: '#FB7299',
+  accentHover: '#FF88AA',
+  accentPressed: '#E35B82',
+  accentFg: '#16090D',
+  accentGlow: 'rgba(251, 114, 153, 0.34)',
+  badgeText: '#FFD0DE',
+};
+
 export function resolveThemeTokens(
   accentMode: 'server' | 'azure' | 'champagne' | undefined,
   serverId: string | undefined,
 ): ThemeTokens {
   if (accentMode === 'azure') return AZURE_THEME;
   if (accentMode === 'champagne') return CHAMPAGNE_THEME;
-  return serverId === 'global' ? CHAMPAGNE_THEME : AZURE_THEME;
+  if (serverId === 'global') return CHAMPAGNE_THEME;
+  if (serverId === 'bilibili') return SAKURA_THEME;
+  return AZURE_THEME;
 }
 
 export function applyThemeCssVars(tokens: ThemeTokens): void {

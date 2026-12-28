@@ -10,7 +10,7 @@ import {
 import { rpc } from '../bridge/client';
 import type { QuickTool } from '../bridge/types';
 import { useLauncherStore } from '../store/useLauncherStore';
-import { getBuiltInToolIconUrl } from '../utils/toolIcons';
+import { getBuiltInToolIconUrl, matchesServerScope } from '../utils/toolIcons';
 import { FrostLayer } from './StageFrost';
 
 const itemBtnClass =
@@ -26,7 +26,7 @@ export function QuickToolRail() {
   const openModal = useLauncherStore((s) => s.openModal);
 
   const visibleTools = tools.filter(
-    (t) => t.visible && (!t.serverId || t.serverId === selectedServerId),
+    (t) => t.visible && matchesServerScope(t.serverId, selectedServerId),
   );
   const compact = visibleTools.length >= 6;
 

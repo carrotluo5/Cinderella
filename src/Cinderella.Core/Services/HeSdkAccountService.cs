@@ -34,7 +34,11 @@ namespace Cinderella.Core.Services
             var slots = server?.Accounts ?? new List<AccountSlot>();
 
             HeSdkInspection inspection = new();
-            if (server != null && !string.IsNullOrWhiteSpace(server.GameRootPath))
+            if (def.AccountProvider == AccountProviderKind.BilibiliPcSdk)
+            {
+                inspection = BilibiliAccountService.Inspect(def, server?.GameRootPath ?? "");
+            }
+            else if (server != null && !string.IsNullOrWhiteSpace(server.GameRootPath))
             {
                 inspection = HeSdkInspector.Inspect(SilverPalaceDiscoveryService.GetHeSdkDir(def, server.GameRootPath));
             }
@@ -211,10 +215,14 @@ namespace Cinderella.Core.Services
             await sem.WaitAsync().ConfigureAwait(false);
             try
             {
-                var heSdkDir = RequireLiveHeSdkDir(def);
-                var inspection = HeSdkInspector.Inspect(heSdkDir);
+                var cfg = ConfigStore.Load();
+                var server = RequireServer(cfg, def);
+                var inspection = InspectForServer(def, server.GameRootPath, requireLiveExists: true);
                 if (inspection.ActiveAccount == null)
-                    throw new InvalidOperationException("当前游戏客户端没有检测到已登录的 HeSDK 活跃账号（onekey）。");
+                    throw new InvalidOperationException(
+                        def.AccountProvider == AccountProviderKind.BilibiliPcSdk
+                            ? "当前 B 服客户端没有检测到已登录的 Bilibili 活跃账号。"
+                            : "当前游戏客户端没有检测到已登录的 HeSDK 活跃账号（onekey）。");
 
                 var active = inspection.ActiveAccount;
                 var remark = (customRemark ?? "").Trim();
@@ -226,10 +234,10 @@ namespace Cinderella.Core.Services
                 }
 
                 string targetSlotId = null;
-                ConfigStore.Update(cfg =>
+                ConfigStore.Update(c =>
                 {
-                    var server = RequireServer(cfg, def);
-                    var existing = server.Accounts.FirstOrDefault(a =>
+                    var s = RequireServer(c, def);
+                    var existing = s.Accounts.FirstOrDefault(a =>
                         !string.IsNullOrEmpty(a.SdkUidHash) &&
                         string.Equals(a.SdkUidHash, active.SdkUidHash, StringComparison.OrdinalIgnoreCase));
                     if (existing != null)
@@ -239,15 +247,15 @@ namespace Cinderella.Core.Services
                     }
                     else
                     {
-                        targetSlotId = GenerateSlotId(server.Accounts);
-                        server.Accounts.Add(new AccountSlot { Id = targetSlotId, Remark = remark, Enabled = true });
-                        if (string.IsNullOrEmpty(server.DefaultAccountId))
-                            server.DefaultAccountId = targetSlotId;
+                        targetSlotId = GenerateSlotId(s.Accounts);
+                        s.Accounts.Add(new AccountSlot { Id = targetSlotId, Remark = remark, Enabled = true });
+                        if (string.IsNullOrEmpty(s.DefaultAccountId))
+                            s.DefaultAccountId = targetSlotId;
                     }
                 });
 
-                await Task.Run(() => CaptureSnapshotUnlocked(def, heSdkDir, targetSlotId, active)).ConfigureAwait(false);
-                LogHelper.Log($"Imported active HeSDK account into {def.ServerId}/{targetSlotId} (uidHash={active.SdkUidHash}).");
+                await Task.Run(() => CaptureSnapshotUnlocked(def, server.GameRootPath, targetSlotId, active)).ConfigureAwait(false);
+                LogHelper.Log($"Imported active account into {def.ServerId}/{targetSlotId} (provider={def.AccountProvider}, uidHash={active.SdkUidHash}).");
                 return GetState(def.ServerId);
             }
             finally
@@ -264,16 +272,16 @@ namespace Cinderella.Core.Services
             await sem.WaitAsync().ConfigureAwait(false);
             try
             {
-                var heSdkDir = RequireLiveHeSdkDir(def);
                 var cfg = ConfigStore.Load();
-                _ = RequireSlot(RequireServer(cfg, def), accountId);
+                var server = RequireServer(cfg, def);
+                _ = RequireSlot(server, accountId);
 
-                var inspection = HeSdkInspector.Inspect(heSdkDir);
+                var inspection = InspectForServer(def, server.GameRootPath, requireLiveExists: true);
                 if (inspection.ActiveAccount == null)
                     throw new InvalidOperationException("当前游戏客户端尚未检测到有效登录态，请先登录账号后再记录。");
 
-                await Task.Run(() => CaptureSnapshotUnlocked(def, heSdkDir, accountId, inspection.ActiveAccount)).ConfigureAwait(false);
-                LogHelper.Log($"Backed up current HeSDK state to {def.ServerId}/{accountId} (uidHash={inspection.ActiveAccount.SdkUidHash}).");
+                await Task.Run(() => CaptureSnapshotUnlocked(def, server.GameRootPath, accountId, inspection.ActiveAccount)).ConfigureAwait(false);
+                LogHelper.Log($"Backed up current account state to {def.ServerId}/{accountId} (provider={def.AccountProvider}, uidHash={inspection.ActiveAccount.SdkUidHash}).");
                 return GetState(def.ServerId);
             }
             finally
@@ -291,7 +299,6 @@ namespace Cinderella.Core.Services
             try
             {
                 EnsureGameClosed(def);
-                var heSdkDir = RequireLiveHeSdkDir(def);
                 var cfg = ConfigStore.Load();
                 var server = RequireServer(cfg, def);
                 _ = RequireSlot(server, accountId);
@@ -302,10 +309,17 @@ namespace Cinderella.Core.Services
 
                 await Task.Run(() =>
                 {
-                    // Refresh outgoing active slot if it already belongs to a managed slot and has newer login state.
-                    TryRefreshOutgoingSlotUnlocked(def, server, heSdkDir, excludeSlotId: accountId);
-
-                    SwapLiveHeSdkDirectory(heSdkDir, slotDir);
+                    if (def.AccountProvider == AccountProviderKind.BilibiliPcSdk)
+                    {
+                        TryRefreshOutgoingSlotUnlocked(def, server, excludeSlotId: accountId);
+                        BilibiliAccountService.SwapLiveCacheFromSlot(def, slotDir);
+                    }
+                    else
+                    {
+                        var heSdkDir = RequireLiveHeSdkDir(def);
+                        TryRefreshOutgoingSlotUnlocked(def, server, excludeSlotId: accountId);
+                        SwapLiveHeSdkDirectory(heSdkDir, slotDir);
+                    }
                 }).ConfigureAwait(false);
 
                 if (setAsDefault)
@@ -313,7 +327,7 @@ namespace Cinderella.Core.Services
                     ConfigStore.Update(c => RequireServer(c, def).DefaultAccountId = accountId);
                 }
 
-                LogHelper.Log($"Applied HeSDK snapshot {def.ServerId}/{accountId}.");
+                LogHelper.Log($"Applied account snapshot {def.ServerId}/{accountId} (provider={def.AccountProvider}).");
                 return GetState(def.ServerId);
             }
             finally
@@ -330,35 +344,42 @@ namespace Cinderella.Core.Services
             try
             {
                 EnsureGameClosed(def);
-                var heSdkDir = RequireLiveHeSdkDir(def);
                 var cfg = ConfigStore.Load();
                 var server = RequireServer(cfg, def);
 
                 await Task.Run(() =>
                 {
                     // Safety backup before clearing so tokens are never lost accidentally.
-                    TryRefreshOutgoingSlotUnlocked(def, server, heSdkDir, excludeSlotId: null);
+                    TryRefreshOutgoingSlotUnlocked(def, server, excludeSlotId: null);
                     var safetyDir = Path.Combine(GetServerAccountsRoot(def.ServerId), "_last_before_clear");
-                    CopyLiveToFolderAtomic(heSdkDir, safetyDir, metadata: null);
-
-                    var dataDir = Path.Combine(heSdkDir, "Data");
-                    foreach (var name in new[] { "HeSDK", "HeSDK.crc" })
+                    if (def.AccountProvider == AccountProviderKind.BilibiliPcSdk)
                     {
-                        var p = Path.Combine(dataDir, name);
-                        if (File.Exists(p)) File.Delete(p);
+                        BilibiliAccountService.ClearLiveForNewLogin(def, safetyDir);
                     }
-
-                    var userDataDir = Path.Combine(heSdkDir, "UserData");
-                    if (Directory.Exists(userDataDir))
+                    else
                     {
-                        foreach (var u in Directory.GetFiles(userDataDir, "*.u"))
+                        var heSdkDir = RequireLiveHeSdkDir(def);
+                        CopyLiveToFolderAtomic(heSdkDir, safetyDir, metadata: null);
+
+                        var dataDir = Path.Combine(heSdkDir, "Data");
+                        foreach (var name in new[] { "HeSDK", "HeSDK.crc" })
                         {
-                            File.Delete(u);
+                            var p = Path.Combine(dataDir, name);
+                            if (File.Exists(p)) File.Delete(p);
+                        }
+
+                        var userDataDir = Path.Combine(heSdkDir, "UserData");
+                        if (Directory.Exists(userDataDir))
+                        {
+                            foreach (var u in Directory.GetFiles(userDataDir, "*.u"))
+                            {
+                                File.Delete(u);
+                            }
                         }
                     }
                 }).ConfigureAwait(false);
 
-                LogHelper.Log($"Cleared active HeSDK login files for {def.ServerId} (safety copy saved to _last_before_clear).");
+                LogHelper.Log($"Cleared active login files for {def.ServerId} (provider={def.AccountProvider}, safety copy saved to _last_before_clear).");
                 return GetState(def.ServerId);
             }
             finally
@@ -379,10 +400,11 @@ namespace Cinderella.Core.Services
                 var cfg = ConfigStore.Load();
                 if (!cfg.Preferences.AutoRefreshAccountOnExit) return false;
                 var server = cfg.Servers.FirstOrDefault(s => s.ServerId == def.ServerId);
-                if (server == null || string.IsNullOrWhiteSpace(server.GameRootPath)) return false;
+                if (server == null) return false;
+                if (def.AccountProvider != AccountProviderKind.BilibiliPcSdk && string.IsNullOrWhiteSpace(server.GameRootPath))
+                    return false;
 
-                var heSdkDir = SilverPalaceDiscoveryService.GetHeSdkDir(def, server.GameRootPath);
-                var inspection = HeSdkInspector.Inspect(heSdkDir);
+                var inspection = InspectForServer(def, server.GameRootPath, requireLiveExists: false);
                 if (inspection.ActiveAccount == null) return false;
 
                 var matched = server.Accounts.FirstOrDefault(a =>
@@ -390,8 +412,8 @@ namespace Cinderella.Core.Services
                     string.Equals(a.SdkUidHash, inspection.ActiveAccount.SdkUidHash, StringComparison.OrdinalIgnoreCase));
                 if (matched == null) return false;
 
-                await Task.Run(() => CaptureSnapshotUnlocked(def, heSdkDir, matched.Id, inspection.ActiveAccount)).ConfigureAwait(false);
-                LogHelper.Log($"Auto-refreshed HeSDK snapshot on exit for {def.ServerId}/{matched.Id}.");
+                await Task.Run(() => CaptureSnapshotUnlocked(def, server.GameRootPath, matched.Id, inspection.ActiveAccount)).ConfigureAwait(false);
+                LogHelper.Log($"Auto-refreshed account snapshot on exit for {def.ServerId}/{matched.Id}.");
                 return true;
             }
             catch (Exception ex)
@@ -413,6 +435,10 @@ namespace Cinderella.Core.Services
 
         public static bool HasCompleteSnapshot(string serverId, string accountId)
         {
+            var def = ServerCatalog.Find(serverId);
+            if (def?.AccountProvider == AccountProviderKind.BilibiliPcSdk)
+                return BilibiliAccountService.HasCompleteSnapshot(def.ServerId, accountId);
+
             var dataDir = Path.Combine(GetSlotDirectory(serverId, accountId), "Data");
             return RequiredDataFiles.All(f =>
             {
@@ -421,11 +447,30 @@ namespace Cinderella.Core.Services
             });
         }
 
-        private static void TryRefreshOutgoingSlotUnlocked(ServerDefinition def, ServerEntry server, string heSdkDir, string excludeSlotId)
+        private static HeSdkInspection InspectForServer(ServerDefinition def, string gameRoot, bool requireLiveExists)
+        {
+            if (def.AccountProvider == AccountProviderKind.BilibiliPcSdk)
+            {
+                if (requireLiveExists)
+                {
+                    var liveDir = BilibiliAccountService.GetLiveCacheDir(def);
+                    if (!Directory.Exists(liveDir))
+                        throw new InvalidOperationException($"找不到 B 服账号缓存目录：{liveDir}。请先启动并登录一次 B 服客户端。");
+                }
+                return BilibiliAccountService.Inspect(def, gameRoot ?? "");
+            }
+
+            var heSdkDir = requireLiveExists
+                ? RequireLiveHeSdkDir(def)
+                : SilverPalaceDiscoveryService.GetHeSdkDir(def, gameRoot);
+            return HeSdkInspector.Inspect(heSdkDir);
+        }
+
+        private static void TryRefreshOutgoingSlotUnlocked(ServerDefinition def, ServerEntry server, string excludeSlotId)
         {
             try
             {
-                var inspection = HeSdkInspector.Inspect(heSdkDir);
+                var inspection = InspectForServer(def, server.GameRootPath, requireLiveExists: false);
                 if (inspection.ActiveAccount == null) return;
                 var match = server.Accounts.FirstOrDefault(a =>
                     !string.Equals(a.Id, excludeSlotId, StringComparison.Ordinal) &&
@@ -433,7 +478,7 @@ namespace Cinderella.Core.Services
                     string.Equals(a.SdkUidHash, inspection.ActiveAccount.SdkUidHash, StringComparison.OrdinalIgnoreCase));
                 if (match == null) return;
                 if (inspection.ActiveAccount.UserLoginTime >= match.UserLoginTime)
-                    CaptureSnapshotUnlocked(def, heSdkDir, match.Id, inspection.ActiveAccount);
+                    CaptureSnapshotUnlocked(def, server.GameRootPath, match.Id, inspection.ActiveAccount);
             }
             catch (Exception ex)
             {
@@ -441,7 +486,7 @@ namespace Cinderella.Core.Services
             }
         }
 
-        private static void CaptureSnapshotUnlocked(ServerDefinition def, string heSdkDir, string accountId, HeSdkAccountRecord meta)
+        private static void CaptureSnapshotUnlocked(ServerDefinition def, string gameRoot, string accountId, HeSdkAccountRecord meta)
         {
             var slotDir = GetSlotDirectory(def.ServerId, accountId);
             var capturedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
@@ -459,7 +504,10 @@ namespace Cinderella.Core.Services
                 capturedAt
             };
 
-            CopyLiveToFolderAtomic(heSdkDir, slotDir, snapshotMeta);
+            if (def.AccountProvider == AccountProviderKind.BilibiliPcSdk)
+                BilibiliAccountService.CopyLiveToSlotAtomic(def, slotDir, snapshotMeta);
+            else
+                CopyLiveToFolderAtomic(SilverPalaceDiscoveryService.GetHeSdkDir(def, gameRoot), slotDir, snapshotMeta);
 
             ConfigStore.Update(cfg =>
             {

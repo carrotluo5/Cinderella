@@ -14,7 +14,7 @@ import {
 import { isWebView2, rpc } from '../../bridge/client';
 import type { ImportedToolIconResult, QuickTool, WebsiteIconProbeResult } from '../../bridge/types';
 import { useLauncherStore } from '../../store/useLauncherStore';
-import { getBuiltInToolIconUrl } from '../../utils/toolIcons';
+import { getBuiltInToolIconUrl, matchesServerScope } from '../../utils/toolIcons';
 import { ModalShell } from './ModalShell';
 
 interface ToolDragSession {
@@ -48,7 +48,7 @@ export function ManageToolsModal() {
   const activeServer = servers.find((s) => s.serverId === selectedServerId);
 
   const inScope = useCallback(
-    (t: QuickTool) => !t.serverId || t.serverId === selectedServerId,
+    (t: QuickTool) => matchesServerScope(t.serverId, selectedServerId),
     [selectedServerId],
   );
 

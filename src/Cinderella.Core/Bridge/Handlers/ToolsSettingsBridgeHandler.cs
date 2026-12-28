@@ -316,9 +316,7 @@ namespace Cinderella.Core.Bridge.Handlers
         }
 
         private static bool IsInServerScope(QuickToolEntry tool, string serverId) =>
-            string.IsNullOrEmpty(serverId) ||
-            string.IsNullOrEmpty(tool.ServerId) ||
-            string.Equals(tool.ServerId, serverId, StringComparison.OrdinalIgnoreCase);
+            ConfigStore.MatchesServerScope(tool.ServerId, serverId);
 
         private static void InsertToolAtVisibleSlot(
             List<QuickToolEntry> list,

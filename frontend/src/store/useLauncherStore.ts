@@ -104,7 +104,9 @@ export const useLauncherStore = create<LauncherStore>((set, get) => ({
       ]);
 
       const initialServer: ServerId =
-        settings.selectedServerId === 'global' ? 'global' : 'cn';
+        settings.selectedServerId === 'global' || settings.selectedServerId === 'bilibili'
+          ? settings.selectedServerId
+          : 'cn';
       applyThemeFor(settings, initialServer);
 
       set({
@@ -131,11 +133,13 @@ export const useLauncherStore = create<LauncherStore>((set, get) => ({
         });
       }
 
-      // Warm templates & accounts for both servers concurrently (non-blocking).
+      // Warm templates & accounts for all three servers concurrently (non-blocking).
       void Promise.allSettled([
         get().loadTemplate('cn'),
+        get().loadTemplate('bilibili'),
         get().loadTemplate('global'),
         get().loadAccounts('cn'),
+        get().loadAccounts('bilibili'),
         get().loadAccounts('global'),
       ]);
     } catch (err) {

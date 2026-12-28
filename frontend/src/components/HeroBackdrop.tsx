@@ -30,6 +30,7 @@ export function HeroBackdrop({ lowResource }: { lowResource: boolean }) {
 
   const stageRef = useFrostSource(imgFailed ? '' : coverUrl, videoUrl, lowResource);
   const isGlobal = selectedServerId === 'global';
+  const isBili = selectedServerId === 'bilibili';
   const showFallback = (!coverUrl || imgFailed) && !videoUrl;
 
   return (
@@ -40,12 +41,14 @@ export function HeroBackdrop({ lowResource }: { lowResource: boolean }) {
           style={{
             background: isGlobal
               ? 'radial-gradient(circle at 72% 24%, rgba(124, 162, 212, 0.34), transparent 52%), radial-gradient(circle at 18% 82%, rgba(44, 62, 92, 0.45), transparent 56%), linear-gradient(155deg, #101520 0%, #19202e 48%, #0f1218 100%)'
-              : 'radial-gradient(circle at 72% 24%, rgba(212, 184, 128, 0.30), transparent 52%), radial-gradient(circle at 18% 82%, rgba(62, 56, 48, 0.48), transparent 56%), linear-gradient(155deg, #141316 0%, #222024 48%, #101116 100%)',
+              : isBili
+                ? 'radial-gradient(circle at 72% 24%, rgba(251, 114, 153, 0.28), transparent 52%), radial-gradient(circle at 18% 82%, rgba(84, 38, 56, 0.46), transparent 56%), linear-gradient(155deg, #181116 0%, #24171f 48%, #120e12 100%)'
+                : 'radial-gradient(circle at 72% 24%, rgba(212, 184, 128, 0.30), transparent 52%), radial-gradient(circle at 18% 82%, rgba(62, 56, 48, 0.48), transparent 56%), linear-gradient(155deg, #141316 0%, #222024 48%, #101116 100%)',
           }}
         >
           <div className="absolute right-14 top-1/2 -translate-y-1/2 opacity-[0.06]">
             <div className="font-mono-tech text-[104px] font-black tracking-[0.20em] text-white">
-              {isGlobal ? 'SILVER' : 'CINDERELLA'}
+              {isGlobal ? 'SILVER' : isBili ? 'BILIBILI' : 'CINDERELLA'}
             </div>
           </div>
         </div>

@@ -4,6 +4,12 @@ using System.Linq;
 
 namespace Cinderella.Core.Services
 {
+    public enum AccountProviderKind
+    {
+        HeSdk,
+        BilibiliPcSdk
+    }
+
     public sealed class ServerDefinition
     {
         public string ServerId { get; init; } = "";
@@ -18,11 +24,16 @@ namespace Cinderella.Core.Services
         public string SubPlatform { get; init; } = "";
         public string TemplateVirtualHost { get; init; } = "";
         public string RegistryKeyName { get; init; } = "";
+        public string[] GameSubfolders { get; init; } = new[] { "Silver Palace" };
+        public AccountProviderKind AccountProvider { get; init; } = AccountProviderKind.HeSdk;
+        public string BiliGameId { get; init; } = "";
+        public string BiliCacheDirName { get; init; } = "";
     }
 
     public static class ServerCatalog
     {
         public const string CnId = "cn";
+        public const string BilibiliId = "bilibili";
         public const string GlobalId = "global";
         public const string GameShellExeName = "SilverPalaceClient.exe";
         public const string ShippingExeName = "SilverPalaceClient-Win64-Shipping.exe";
@@ -32,7 +43,7 @@ namespace Cinderella.Core.Services
         {
             ServerId = CnId,
             DisplayName = "白银之城 · 国服",
-            ShortLabel = "国服",
+            ShortLabel = "官服",
             RegionCode = "CN",
             LauncherFolderName = "SilverPalaceLauncherCN",
             LauncherExeName = "SilverPalaceLauncherCN.exe",
@@ -42,6 +53,26 @@ namespace Cinderella.Core.Services
             SubPlatform = "windows_release",
             TemplateVirtualHost = "tpl-cn.cinderella.local",
             RegistryKeyName = "SilverPalaceLauncherCN"
+        };
+
+        public static readonly ServerDefinition Bilibili = new()
+        {
+            ServerId = BilibiliId,
+            DisplayName = "白银之城 · B服",
+            ShortLabel = "B服",
+            RegionCode = "BILI",
+            LauncherFolderName = "SilverPalaceLauncherBilibili",
+            LauncherExeName = "SilverPalaceLauncherCN.exe",
+            UpdaterPrefix = "SilverPalaceLauncherCN_OFFICIAL_BILIBILI_",
+            SavedHeSdkRelativePath = @"SilverPalace\Saved\HeSDK",
+            ExpectedRegion = "cn_release",
+            SubPlatform = "windows_release",
+            TemplateVirtualHost = "tpl-bili.cinderella.local",
+            RegistryKeyName = "SilverPalaceLauncherBilibili",
+            GameSubfolders = new[] { @"Game\Silver Palace BiliBili", "Silver Palace" },
+            AccountProvider = AccountProviderKind.BilibiliPcSdk,
+            BiliGameId = "17658",
+            BiliCacheDirName = "gamecache_17658"
         };
 
         public static readonly ServerDefinition Global = new()
@@ -60,7 +91,7 @@ namespace Cinderella.Core.Services
             RegistryKeyName = "SilverPalaceLauncherGlobal"
         };
 
-        public static readonly IReadOnlyList<ServerDefinition> All = new[] { Cn, Global };
+        public static readonly IReadOnlyList<ServerDefinition> All = new[] { Cn, Bilibili, Global };
 
         public static ServerDefinition GetRequired(string serverId)
         {

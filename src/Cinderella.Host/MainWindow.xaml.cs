@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows;
@@ -287,8 +288,7 @@ namespace Cinderella.Host
         private void UpdateWebViewActivity()
         {
             var minimized = WindowState == WindowState.Minimized;
-            var anyRunning = ServerCatalog.All.Count > 0 &&
-                             (GameProcessService.IsRunning(ServerCatalog.CnId) || GameProcessService.IsRunning(ServerCatalog.GlobalId));
+            var anyRunning = ServerCatalog.All.Any(d => GameProcessService.IsRunning(d.ServerId));
             _bridge.Emit("window.activityChanged", new { hidden = _isHiddenToTray, minimized, gameRunning = anyRunning, lowResource = _lowResourceMode });
 
             var core = WebView.CoreWebView2;

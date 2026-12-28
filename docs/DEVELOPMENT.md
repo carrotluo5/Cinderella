@@ -82,12 +82,13 @@ src/
   Cinderella.Core/                     # Core library & RPC handlers
     Models/AppConfig.cs                # Config, DTOs, update DTOs
     Bridge/                            # BridgeRpcProcessor (accepts raw or string-wrapped JSON), BridgeArgReader, handlers
-    Services/                          # ServerCatalog, SilverPalaceDiscoveryService, SilverPalaceHandshake,
+    Services/                          # ServerCatalog (cn / bilibili / global), SilverPalaceDiscoveryService, SilverPalaceHandshake,
                                        # SilverPalaceTemplateService, HeSdkKvParser, HeSdkInspector, HeSdkAccountService,
+                                       # BilibiliAccountService (gamecache_17658 SQLite reader + anti-temp-cleanup snapshots),
                                        # GameProcessService, PlaytimeService, MediaService, WebsiteIconService,
                                        # ConfigStore, LauncherPaths, LogHelper, WebViewGhostWindowPolicy, WebViewResourcePolicy,
                                        # AppUpdateService, AppUpdateManifest, AppUpdatePackage, AppUpdateWorker, AppUpdateMaintenance
-  Cinderella.Core.Tests/               # xUnit tests (discovery, handshake, HeSDK, bridge/tools, AppUpdateService)
+  Cinderella.Core.Tests/               # xUnit tests (discovery, handshake, HeSDK, Bilibili SDK, bridge/tools, AppUpdateService)
 ```
 
 ---
@@ -98,7 +99,7 @@ WebView2 virtual host mappings (`MainWindow.xaml.cs`):
 - `https://app.cinderella.local/` → `wwwroot/`
 - `https://media.cinderella.local/` → `%LocalAppData%\Cinderella\CustomMedia\`
 - `https://toolicons.cinderella.local/` → `%LocalAppData%\Cinderella\CustomToolIcons\`
-- `https://tpl-cn.cinderella.local/` / `https://tpl-global.cinderella.local/` → official launcher `template/` cache
+- `https://tpl-cn.cinderella.local/` / `https://tpl-bili.cinderella.local/` / `https://tpl-global.cinderella.local/` → official launcher `template/` cache
 
 | Namespace | Methods |
 | --- | --- |

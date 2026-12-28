@@ -1,10 +1,11 @@
 import type { AccountState, AppInfo, PlaytimeStats, QuickTool, ServerSummary, ServerTemplate, UiPreferences } from './types';
+import { matchesServerScope } from '../utils/toolIcons';
 
 const previewServers: ServerSummary[] = [
   {
     serverId: 'cn',
     displayName: '白银之城 · 国服',
-    shortLabel: '国服',
+    shortLabel: '官服',
     regionCode: 'CN',
     gameRootPath: 'D:\\SilverPalaceLauncherCN\\Silver Palace',
     launcherRootPath: 'D:\\SilverPalaceLauncherCN',
@@ -32,6 +33,38 @@ const previewServers: ServerSummary[] = [
     processId: 0,
     totalPlaytimeHours: 14.5,
     todayPlaytimeHours: 1.2,
+  },
+  {
+    serverId: 'bilibili',
+    displayName: '白银之城 · B服',
+    shortLabel: 'B服',
+    regionCode: 'BILI',
+    gameRootPath: 'D:\\SilverPalaceLauncherBilibili\\Game\\Silver Palace BiliBili',
+    launcherRootPath: 'D:\\SilverPalaceLauncherBilibili',
+    launcherExePath: 'D:\\SilverPalaceLauncherBilibili\\Launcher.exe',
+    versionedLauncherExePath: 'D:\\SilverPalaceLauncherBilibili\\1.2.8.2417\\SilverPalaceLauncherCN.exe',
+    shippingExePath: 'D:\\SilverPalaceLauncherBilibili\\Game\\Silver Palace BiliBili\\SilverPalace\\Binaries\\Win64\\SilverPalaceClient-Win64-Shipping.exe',
+    packageVersion: '1.0.0.0',
+    hotfixVersion: '1.0.0.41',
+    gameRegion: 'cn_release',
+    gameEnvironment: 'Release',
+    installDate: '2026-12-28',
+    launchMode: 'direct',
+    graphicsApi: 'auto',
+    customLaunchArgs: '',
+    customMediaPath: '',
+    customMediaUrl: '',
+    customMediaType: '',
+    accountSwitchEnabled: true,
+    defaultAccountId: '',
+    deviceUdidOverride: '',
+    isInstalled: true,
+    hasOfficialLauncher: true,
+    isRunning: false,
+    canStop: false,
+    processId: 0,
+    totalPlaytimeHours: 0.6,
+    todayPlaytimeHours: 0.6,
   },
   {
     serverId: 'global',
@@ -79,11 +112,11 @@ let previewSettings: UiPreferences = {
 };
 
 let previewTools: QuickTool[] = [
-  { id: 'sp-cn-site', name: '国服官网', url: 'https://silverpalace.leyuansu.com/', builtIn: true, visible: true, iconKey: 'official-site', customIconUrl: '', serverId: 'cn' },
+  { id: 'sp-cn-site', name: '国服官网', url: 'https://silverpalace.leyuansu.com/', builtIn: true, visible: true, iconKey: 'official-site', customIconUrl: '', serverId: 'cn,bilibili' },
   { id: 'sp-global-site', name: '国际服官网', url: 'https://silverpalace.elementagames.com/', builtIn: true, visible: true, iconKey: 'official-site', customIconUrl: '', serverId: 'global' },
   { id: 'sp-prydwen', name: 'Prydwen 攻略库', url: 'https://www.prydwen.gg/silver-palace/', builtIn: true, visible: true, iconKey: 'prydwen', customIconUrl: '', serverId: 'global' },
   { id: 'sp-wiki', name: '白银之城 Wiki', url: 'https://sp.csxylic.com/', builtIn: true, visible: true, iconKey: 'spwiki', customIconUrl: '', serverId: '' },
-  { id: 'sp-gucia-map', name: 'Gucia 互动地图', url: 'https://gucia-library.pages.dev/', builtIn: true, visible: true, iconKey: 'gucia-map', customIconUrl: '', serverId: 'cn' },
+  { id: 'sp-gucia-map', name: 'Gucia 互动地图', url: 'https://gucia-library.pages.dev/', builtIn: true, visible: true, iconKey: 'gucia-map', customIconUrl: '', serverId: 'cn,bilibili' },
   { id: 'sp-tooltip-map', name: 'Tooltip 互动地图', url: 'https://tooltip.gg/silver-palace/map/', builtIn: true, visible: true, iconKey: 'tooltip-map', customIconUrl: '', serverId: 'global' },
 ];
 
@@ -161,7 +194,7 @@ export async function handlePreviewRpc(method: string, params?: Record<string, u
       target.visible = visible;
       if (visible && insertIndex !== undefined) {
         const rest = previewTools.filter((t) => t.id !== id);
-        const peers = rest.filter((t) => t.visible && (!serverId || !t.serverId || t.serverId === serverId));
+        const peers = rest.filter((t) => t.visible && matchesServerScope(t.serverId, serverId));
         if (peers.length === 0) {
           previewTools = [...rest, target];
         } else {
@@ -188,7 +221,7 @@ export async function handlePreviewRpc(method: string, params?: Record<string, u
   if (method === 'tools.reset') {
     const serverId = String(params?.serverId ?? '');
     previewTools = previewTools.map((t) =>
-      t.builtIn && (!serverId || !t.serverId || t.serverId === serverId) ? { ...t, visible: true } : t,
+      t.builtIn && matchesServerScope(t.serverId, serverId) ? { ...t, visible: true } : t,
     );
     return previewTools;
   }
@@ -231,15 +264,17 @@ export async function handlePreviewRpc(method: string, params?: Record<string, u
     return tpl;
   }
   if (method === 'accounts.getState') {
-    const isCn = params?.serverId !== 'global';
+    const reqId = String(params?.serverId ?? 'cn');
+    const isCn = reqId === 'cn';
+    const isBili = reqId === 'bilibili';
     const state: AccountState = {
-      serverId: isCn ? 'cn' : 'global',
+      serverId: reqId,
       enabled: true,
       sdkDirExists: true,
       hasMasterKey: true,
       isGameRunning: false,
-      defaultAccountId: isCn ? 'A100001' : '',
-      activeSlotId: isCn ? 'A100001' : '',
+      defaultAccountId: isCn || isBili ? 'A100001' : '',
+      activeSlotId: isCn || isBili ? 'A100001' : '',
       inspectionError: '',
       activeDetected: isCn ? {
         source: 'active',
@@ -253,6 +288,18 @@ export async function handlePreviewRpc(method: string, params?: Record<string, u
         isExpired: false,
         matchedSlotId: 'A100001',
         fileName: 'HeSDK',
+      } : isBili ? {
+        source: 'active',
+        sdkUidHash: 'B111000000000001',
+        nickname: 'B站预览账号',
+        channelName: 'bilibili',
+        gameServerId: '975',
+        roleId: '1000000002',
+        userLoginTime: Math.floor(Date.now() / 1000) - 1800,
+        expireTime: 0,
+        isExpired: false,
+        matchedSlotId: 'A100001',
+        fileName: 'account.db',
       } : null,
       cachedDetected: isCn ? [{
         source: 'cached',
@@ -283,6 +330,22 @@ export async function handlePreviewRpc(method: string, params?: Record<string, u
         expireTime: Date.now() + 86400000 * 25,
         isExpired: false,
         lastCapturedAt: '2026-12-25 18:00:00',
+      }] : isBili ? [{
+        id: 'A100001',
+        remark: 'B服主号',
+        enabled: true,
+        isDefault: true,
+        isActiveNow: true,
+        hasSnapshot: true,
+        sdkUidHash: 'B111000000000001',
+        nickname: 'B站预览账号',
+        channelName: 'bilibili',
+        gameServerId: '975',
+        roleId: '1000000002',
+        userLoginTime: Math.floor(Date.now() / 1000) - 1800,
+        expireTime: 0,
+        isExpired: false,
+        lastCapturedAt: '2026-12-28 16:00:00',
       }] : [],
     };
     return state;

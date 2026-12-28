@@ -100,5 +100,49 @@ namespace Cinderella.Core.Tests
             Assert.Contains(keyB64, json);
             Assert.Contains("|" + keyB64, json);
         }
+
+        [Fact]
+        public void NormalizesBilibiliGameRootAndExtractsBilibiliConstantsAndMonitorUdid()
+        {
+            var launcherRoot = Path.Combine(_tempDir, "SilverPalaceLauncherBilibili");
+            var gameRoot = Path.Combine(launcherRoot, "Game", "Silver Palace BiliBili");
+            var shipping = Path.Combine(gameRoot, "SilverPalace", "Binaries", "Win64", ServerCatalog.ShippingExeName);
+            Directory.CreateDirectory(Path.GetDirectoryName(shipping)!);
+            File.WriteAllBytes(shipping, new byte[] { 1 });
+            File.WriteAllBytes(Path.Combine(launcherRoot, ServerCatalog.LauncherBootstrapExeName), new byte[] { 1 });
+
+            var verDir = Path.Combine(launcherRoot, "1.2.8.2417");
+            var verExe = Path.Combine(verDir, ServerCatalog.Bilibili.LauncherExeName);
+            Directory.CreateDirectory(verDir);
+            File.WriteAllBytes(verExe, new byte[] { 1 });
+            File.WriteAllText(Path.Combine(verDir, "hesdk_monitor_meta.json"), "{\"udid\":\"synthetic-bili-udid-1234\"}", new UTF8Encoding(false));
+
+            Assert.Equal(gameRoot, SilverPalaceDiscoveryService.NormalizeGameRoot(launcherRoot));
+            Assert.Equal(gameRoot, SilverPalaceDiscoveryService.NormalizeGameRoot(shipping));
+            Assert.Equal(verExe, SilverPalaceDiscoveryService.FindNewestVersionedLauncherExe(launcherRoot, ServerCatalog.Bilibili.LauncherExeName));
+            Assert.Equal("synthetic-bili-udid-1234", SilverPalaceHandshake.TryReadUdidFromMonitorMeta(verExe));
+
+            var syntheticKey = "0123456789ABCDEF01234567";
+            var syntheticIv = "ABCDEF0123456789";
+            var keyB64 = Convert.ToBase64String(Encoding.ASCII.GetBytes(syntheticKey));
+
+            using var ms = new MemoryStream();
+            void WriteBytes(string s) => ms.Write(Encoding.ASCII.GetBytes(s));
+            void Zero(int n) => ms.Write(new byte[n]);
+            Zero(16);
+            WriteBytes(syntheticIv);
+            Zero(4);
+            WriteBytes(syntheticKey);
+            Zero(8);
+            WriteBytes(keyB64);
+            Zero(8);
+            WriteBytes("official_cn_release");
+            Zero(5);
+            WriteBytes("SilverPalaceLauncherCN_OFFICIAL_BILIBILI_UpdateServer");
+            Zero(8);
+
+            using var constants = SilverPalaceHandshake.ExtractConstants(ms.ToArray(), ServerCatalog.Bilibili.UpdaterPrefix);
+            Assert.Equal("official_cn_release", constants.Env);
+        }
     }
 }

@@ -68,11 +68,18 @@ namespace Cinderella.Core.Services
                 throw new InvalidOperationException($"{def.ShortLabel}正在运行中，请勿重复启动。");
 
             // Apply selected account snapshot before starting either direct or official launcher.
+            var appliedExplicit = false;
             if (!string.IsNullOrWhiteSpace(accountId) && server.AccountSwitchEnabled &&
                 HeSdkAccountService.HasCompleteSnapshot(def.ServerId, accountId))
             {
                 await HeSdkAccountService.ApplySnapshotAsync(def.ServerId, accountId, setAsDefault: true).ConfigureAwait(false);
                 AccountsChanged?.Invoke(def.ServerId);
+                appliedExplicit = true;
+            }
+            if (!appliedExplicit && def.AccountProvider == AccountProviderKind.BilibiliPcSdk)
+            {
+                if (BilibiliAccountService.EnsureRestoredIfLiveMissing(def, server))
+                    AccountsChanged?.Invoke(def.ServerId);
             }
 
             if (string.Equals(server.LaunchMode, "official", StringComparison.OrdinalIgnoreCase))
@@ -93,7 +100,8 @@ namespace Cinderella.Core.Services
             {
                 using var constants = SilverPalaceHandshake.ExtractConstantsFromFile(
                     inspected.VersionedLauncherExePath, def.UpdaterPrefix);
-                var udid = SilverPalaceHandshake.ResolveDeviceUdid(def, server.DeviceUdidOverride);
+                var udid = SilverPalaceHandshake.ResolveDeviceUdid(
+                    def, server.DeviceUdidOverride, inspected.VersionedLauncherExePath);
                 var mac = SilverPalaceHandshake.ResolveMacAddress();
                 var handoff = SilverPalaceHandshake.BuildHandoff(
                     constants, inspected.GameRootPath, udid, def.SubPlatform, mac);

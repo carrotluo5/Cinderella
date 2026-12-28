@@ -116,19 +116,38 @@ namespace Cinderella.Core.Tests
             };
             ConfigStore.Save(cfg);
             var loaded = ConfigStore.Load();
-            Assert.Equal("cn", loaded.Tools.Find(t => t.Id == "sp-cn-site")?.ServerId);
+            Assert.Equal("cn,bilibili", loaded.Tools.Find(t => t.Id == "sp-cn-site")?.ServerId);
             Assert.Equal("official-site", loaded.Tools.Find(t => t.Id == "sp-cn-site")?.IconKey);
             Assert.Equal("global", loaded.Tools.Find(t => t.Id == "sp-tooltip-map")?.ServerId);
             Assert.DoesNotContain(loaded.Tools, t => t.Id is "sp-cn-pay" or "sp-global-pay" or "sp-bwg-wiki" or "sp-bwiki");
             Assert.Equal(6, loaded.Tools.Count);
 
-            var cnTools = loaded.Tools.Where(t => string.IsNullOrEmpty(t.ServerId) || t.ServerId == "cn").Select(t => t.Id).ToArray();
-            var glTools = loaded.Tools.Where(t => string.IsNullOrEmpty(t.ServerId) || t.ServerId == "global").Select(t => t.Id).ToArray();
+            var cnTools = loaded.Tools.Where(t => ConfigStore.MatchesServerScope(t.ServerId, "cn")).Select(t => t.Id).ToArray();
+            var biliTools = loaded.Tools.Where(t => ConfigStore.MatchesServerScope(t.ServerId, "bilibili")).Select(t => t.Id).ToArray();
+            var glTools = loaded.Tools.Where(t => ConfigStore.MatchesServerScope(t.ServerId, "global")).Select(t => t.Id).ToArray();
             Assert.Equal(new[] { "sp-cn-site", "sp-wiki", "sp-gucia-map" }, cnTools);
+            Assert.Equal(new[] { "sp-cn-site", "sp-wiki", "sp-gucia-map" }, biliTools);
             Assert.Equal(new[] { "sp-tooltip-map", "sp-global-site", "sp-prydwen", "sp-wiki" }, glTools);
             Assert.Equal(
                 new[] { "sp-global-site", "sp-prydwen", "sp-wiki", "sp-tooltip-map" },
-                ConfigStore.DefaultTools().Where(t => string.IsNullOrEmpty(t.ServerId) || t.ServerId == "global").Select(t => t.Id).ToArray());
+                ConfigStore.DefaultTools().Where(t => ConfigStore.MatchesServerScope(t.ServerId, "global")).Select(t => t.Id).ToArray());
+        }
+
+        [Fact]
+        public void EnsureServersInitializedUpgradesTwoServerConfigToCanonicalOrder()
+        {
+            ConfigStore.Save(new Cinderella.Core.Models.AppConfig
+            {
+                Servers =
+                {
+                    new() { ServerId = "cn", DisplayName = "白银之城 · 国服" },
+                    new() { ServerId = "global", DisplayName = "Silver Palace · 国际服" }
+                }
+            });
+
+            SilverPalaceDiscoveryService.EnsureServersInitialized();
+            var ids = ConfigStore.Load().Servers.Select(s => s.ServerId).ToArray();
+            Assert.Equal(new[] { "cn", "bilibili", "global" }, ids);
         }
 
         [Fact]
@@ -210,7 +229,7 @@ namespace Cinderella.Core.Tests
                 @params = new { id = "sp-wiki", visible = true, serverId = "cn", insertIndex = 0 }
             }));
             Assert.True(showRes.Ok);
-            var cnVisible = ConfigStore.Load().Tools.Where(t => t.Visible && (string.IsNullOrEmpty(t.ServerId) || t.ServerId == "cn")).ToList();
+            var cnVisible = ConfigStore.Load().Tools.Where(t => t.Visible && ConfigStore.MatchesServerScope(t.ServerId, "cn")).ToList();
             Assert.Equal("sp-wiki", cnVisible[0].Id);
 
             // Hide sp-cn-site, then scoped reset CN restores built-ins while preserving custom tool.

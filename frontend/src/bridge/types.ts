@@ -1,4 +1,4 @@
-export type ServerId = 'cn' | 'global';
+export type ServerId = 'cn' | 'bilibili' | 'global';
 
 export interface ServerSummary {
   serverId: ServerId;

@@ -1,16 +1,28 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { resolveThemeTokens } from '../src/theme/serverThemes.ts';
+import { matchesServerScope } from '../src/utils/toolIcons.ts';
 import { formatBytes, formatChannelName, formatDuration, formatShortHash } from '../src/utils/format.ts';
 import { resolveEffectiveAccountId } from '../src/store/useLauncherStore.ts';
 import { bindModalEscape } from '../src/components/modals/ModalHost.tsx';
 import type { AccountState } from '../src/bridge/types.ts';
 
-test('resolveThemeTokens maps CN/Global and explicit theme overrides', () => {
+test('resolveThemeTokens maps CN/Bilibili/Global and explicit theme overrides', () => {
   assert.equal(resolveThemeTokens('server', 'cn').accent, '#84BDF7');
+  assert.equal(resolveThemeTokens('server', 'bilibili').accent, '#FB7299');
   assert.equal(resolveThemeTokens('server', 'global').accent, '#E8D5A3');
   assert.equal(resolveThemeTokens('azure', 'global').accent, '#84BDF7');
   assert.equal(resolveThemeTokens('champagne', 'cn').accent, '#E8D5A3');
+});
+
+test('matchesServerScope handles global, single, and comma-separated scopes', () => {
+  assert.equal(matchesServerScope('', 'cn'), true);
+  assert.equal(matchesServerScope(undefined, 'bilibili'), true);
+  assert.equal(matchesServerScope('cn,bilibili', 'cn'), true);
+  assert.equal(matchesServerScope('cn, bilibili', 'bilibili'), true);
+  assert.equal(matchesServerScope('cn,bilibili', 'global'), false);
+  assert.equal(matchesServerScope('global', 'global'), true);
+  assert.equal(matchesServerScope('global', 'bilibili'), false);
 });
 
 test('resolveEffectiveAccountId prefers valid selection, then default, then first usable', () => {

@@ -91,11 +91,16 @@ export function AccountManagerModal() {
 
   const activeDet = accState?.activeDetected;
   const cachedList = accState?.cachedDetected ?? [];
+  const isBili = server.serverId === 'bilibili';
 
   return (
     <ModalShell
-      title={`HeSDK 多账号快照管理 — ${server.displayName}`}
-      subtitle="仅读写本地会话元数据与原子备份文件，不读取或保存明文令牌；请在关闭游戏后执行切换。"
+      title={isBili ? `B服多账号快照管理 — ${server.displayName}` : `HeSDK 多账号快照管理 — ${server.displayName}`}
+      subtitle={
+        isBili
+          ? '支持 Bilibili PC SDK（gamecache_17658）本地登录态切换与持久化防清理备份，不读取或保存明文令牌；请在关闭游戏后执行切换。'
+          : '仅读写本地会话元数据与原子备份文件，不读取或保存明文令牌；请在关闭游戏后执行切换。'
+      }
       widthClass="w-[820px]"
       onClose={closeModal}
       footer={
@@ -103,12 +108,12 @@ export function AccountManagerModal() {
           <div className="flex items-center gap-2">
             <button
               type="button"
-              disabled={!server.isInstalled}
+              disabled={!isBili && !server.isInstalled}
               onClick={() => void rpc('servers.openFolder', { serverId: server.serverId, kind: 'hesdk' }).catch(showError)}
               className="flex items-center gap-1.5 rounded-lg border border-white/12 bg-white/[0.04] px-3 py-1.5 text-xs text-zinc-300 transition hover:bg-white/10 disabled:opacity-40"
             >
               <FolderOpen className="h-3.5 w-3.5" />
-              <span>打开 HeSDK 目录</span>
+              <span>{isBili ? '打开账号缓存目录' : '打开 HeSDK 目录'}</span>
             </button>
             <button
               type="button"
@@ -138,12 +143,12 @@ export function AccountManagerModal() {
           </div>
         )}
 
-        {/* Live HeSDK Detection Summary Card */}
+        {/* Live SDK Detection Summary Card */}
         <section className="rounded-2xl border border-white/10 bg-black/25 p-4">
           <div className="mb-3 flex items-center justify-between">
             <div className="flex items-center gap-2 text-xs font-semibold text-white">
               <ShieldCheck className="h-4 w-4" style={{ color: 'var(--accent)' }} />
-              <span>本地 HeSDK 登录态实时检测</span>
+              <span>{isBili ? '本地 Bilibili SDK 登录态实时检测' : '本地 HeSDK 登录态实时检测'}</span>
             </div>
             {!confirmClear ? (
               <button
@@ -187,7 +192,11 @@ export function AccountManagerModal() {
           {accState?.inspectionError ? (
             <div className="text-xs text-red-300">{accState.inspectionError}</div>
           ) : !accState?.sdkDirExists ? (
-            <div className="text-xs text-zinc-400">未检测到 HeSDK 数据目录，请先启动一次{server.shortLabel}客户端。</div>
+            <div className="text-xs text-zinc-400">
+              {isBili
+                ? '未检测到 Bilibili 账号缓存目录（%TEMP%\\gamecache_17658），请先启动并登录一次 B 服客户端。'
+                : `未检测到 HeSDK 数据目录，请先启动一次${server.shortLabel}客户端。`}
+            </div>
           ) : !activeDet && cachedList.length === 0 ? (
             <div className="text-xs text-zinc-400">当前客户端尚未登录账号。启动游戏并完成登录后，点击「刷新检测」即可一键保存。</div>
           ) : (
@@ -199,7 +208,7 @@ export function AccountManagerModal() {
                       <UserCheck className="h-3.5 w-3.5 text-emerald-300" />
                       <span className="font-semibold text-white">{activeDet.nickname || '未读取昵称'}</span>
                       <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] text-emerald-200">
-                        当前活跃 (onekey)
+                        {isBili ? '当前活跃 (B站SDK)' : '当前活跃 (onekey)'}
                       </span>
                       <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-zinc-200">
                         {formatChannelName(activeDet.channelName)}
@@ -479,7 +488,9 @@ export function AccountManagerModal() {
         </div>
 
         <p className="text-[11px] leading-relaxed text-zinc-500">
-          提示：请勿在游戏内点击「退出登录」来切换账号，否则服务端可能会注销旧令牌。正确方式为：保存当前账号 → 点上方「安全清缓存以登录新号」→ 启动并登录新号 → 退出游戏后再点「一键保存当前账号」。快照受 Windows DPAPI 保护，仅限本机当前用户使用。
+          {isBili
+            ? '提示：B 服登录态保存在 %TEMP%\\gamecache_17658 中，系统清理临时文件可能导致掉线；保存快照后启动 B 服时若缓存缺失会自动从默认快照恢复。切换新号前请先保存当前账号 → 点上方「安全清缓存以登录新号」→ 启动登录新号 → 退出后再保存。'
+            : '提示：请勿在游戏内点击「退出登录」来切换账号，否则服务端可能会注销旧令牌。正确方式为：保存当前账号 → 点上方「安全清缓存以登录新号」→ 启动并登录新号 → 退出游戏后再点「一键保存当前账号」。快照受 Windows DPAPI 保护，仅限本机当前用户使用。'}
         </p>
       </div>
     </ModalShell>
