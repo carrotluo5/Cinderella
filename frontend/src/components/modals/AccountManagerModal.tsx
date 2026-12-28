@@ -6,13 +6,11 @@ import {
   FolderOpen,
   RefreshCw,
   Save,
-  ShieldCheck,
-  UserCheck,
 } from 'lucide-react';
 import { rpc } from '../../bridge/client';
 import type { AccountState } from '../../bridge/types';
 import { useLauncherStore } from '../../store/useLauncherStore';
-import { formatChannelName, formatShortHash, formatUnixMsDate, formatUnixSeconds } from '../../utils/format';
+import { formatChannelName, formatShortHash, formatUnixSeconds } from '../../utils/format';
 import { ModalShell } from './ModalShell';
 
 export function AccountManagerModal() {
@@ -72,7 +70,7 @@ export function AccountManagerModal() {
         remark: newRemark.trim() || undefined,
       });
       setNewRemark('');
-    }, '已将当前客户端活跃账号保存为完整快照。');
+    }, '已保存当前账号。');
   };
 
   const handleRenameSubmit = (id: string) => {
@@ -86,79 +84,136 @@ export function AccountManagerModal() {
 
   const activeDet = accState?.activeDetected;
   const cachedList = accState?.cachedDetected ?? [];
+  const unmatchedCached = cachedList.filter((c) => !c.matchedSlotId);
   const isBili = server.serverId === 'bilibili';
+
+  const cachedTooltip = cachedList
+    .map((c) =>
+      [
+        c.nickname || '历史缓存',
+        formatChannelName(c.channelName),
+        c.gameServerId ? `服${c.gameServerId}` : '',
+        c.userLoginTime ? formatUnixSeconds(c.userLoginTime) : '',
+      ]
+        .filter(Boolean)
+        .join(' · '),
+    )
+    .join('\n');
+
+  const activeTooltip = activeDet
+    ? [
+        activeDet.nickname || '未读取昵称',
+        formatChannelName(activeDet.channelName),
+        activeDet.gameServerId ? `服${activeDet.gameServerId}` : '',
+        activeDet.sdkUidHash ? `UID ${formatShortHash(activeDet.sdkUidHash)}` : '',
+        activeDet.userLoginTime ? `登录 ${formatUnixSeconds(activeDet.userLoginTime)}` : '',
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : undefined;
 
   return (
     <ModalShell
-      title={isBili ? `B服多账号快照管理 — ${server.displayName}` : `HeSDK 多账号快照管理 — ${server.displayName}`}
+      title={`多账号切换 — ${server.displayName}`}
       subtitle={
-        isBili
-          ? '支持 Bilibili PC SDK（gamecache_17658）本地登录态切换与持久化防清理备份，不读取或保存明文令牌；请在关闭游戏后执行切换。'
-          : '仅读写本地会话元数据与原子备份文件，不读取或保存明文令牌；请在关闭游戏后执行切换。'
+        accState?.inspectionError
+          ? '读取本地登录缓存失败'
+          : accState?.sdkDirExists
+            ? '已识别本地登录缓存，可直接记录或切换账号'
+            : '请先启动并登录一次游戏以识别本地缓存'
       }
       widthClass="w-[820px]"
       onClose={closeModal}
-      footer={
-        <div className="flex w-full items-center justify-between">
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={!isBili && !server.isInstalled}
-              onClick={() => void rpc('servers.openFolder', { serverId: server.serverId, kind: 'hesdk' }).catch(showError)}
-              className="flex items-center gap-1.5 rounded-lg border border-white/12 bg-white/[0.04] px-3 py-1.5 text-xs text-zinc-300 transition hover:bg-white/10 disabled:opacity-40"
-            >
-              <FolderOpen className="h-3.5 w-3.5" />
-              <span>{isBili ? '打开账号缓存目录' : '打开 HeSDK 目录'}</span>
-            </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void runAction(() => loadAccounts(server.serverId), '已重新检测本地登录态。')}
-              className="flex items-center gap-1.5 rounded-lg border border-white/12 bg-white/[0.04] px-3 py-1.5 text-xs text-zinc-300 transition hover:bg-white/10 disabled:opacity-40"
-            >
-              <RefreshCw className="h-3.5 w-3.5" />
-              <span>刷新检测</span>
-            </button>
-          </div>
-          <button
-            type="button"
-            onClick={closeModal}
-            className="rounded-lg bg-white/10 px-4 py-1.5 text-xs font-medium text-white hover:bg-white/20"
-          >
-            完成
-          </button>
-        </div>
-      }
     >
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-3.5">
         {accState?.isGameRunning && (
-          <div className="flex items-center gap-2 rounded-xl border border-amber-400/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200">
+          <div className="flex items-center gap-2 rounded-xl border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
             <AlertTriangle className="h-4 w-4 shrink-0" />
-            <span>检测到{server.shortLabel}正在运行，账号切换与清缓存操作已锁定（退出游戏后恢复）。</span>
+            <span>游戏运行中，退出游戏后可切换账号。</span>
           </div>
         )}
 
-        {/* Live SDK Detection Summary Card */}
-        <section className="rounded-2xl border border-white/10 bg-black/25 p-4">
-          <div className="mb-3 flex items-center justify-between">
-            <div className="flex items-center gap-2 text-xs font-semibold text-white">
-              <ShieldCheck className="h-4 w-4" style={{ color: 'var(--accent)' }} />
-              <span>{isBili ? '本地 Bilibili SDK 登录态实时检测' : '本地 HeSDK 登录态实时检测'}</span>
-            </div>
+        <AccountAddBar
+          value={newRemark}
+          onChange={setNewRemark}
+          onSubmit={handleAdd}
+          disabled={busy}
+          placeholder="输入新账号备注（如：大号 / 小号）..."
+          buttonLabel="添加账号槽位"
+        />
+
+        {/* Single-line live status & utility bar */}
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.025] px-3 py-2 text-xs">
+          <div className="flex min-w-0 flex-1 items-center gap-2" title={activeTooltip}>
+            {accState?.inspectionError ? (
+              <span className="truncate text-red-300">{accState.inspectionError}</span>
+            ) : activeDet ? (
+              <>
+                <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400" />
+                <span className="shrink-0 text-zinc-400">当前登录：</span>
+                <span className="truncate font-medium text-white">
+                  {activeDet.nickname || '未读取昵称'}
+                </span>
+                {activeDet.isExpired && (
+                  <span className="shrink-0 rounded bg-red-500/20 px-1.5 py-0.5 text-[10px] leading-none text-red-200">
+                    已过期
+                  </span>
+                )}
+                {unmatchedCached.length > 0 && (
+                  <span
+                    className="shrink-0 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] leading-none text-amber-200"
+                    title={cachedTooltip}
+                  >
+                    +{unmatchedCached.length} 历史缓存
+                  </span>
+                )}
+              </>
+            ) : cachedList.length > 0 ? (
+              <>
+                <span className="h-2 w-2 shrink-0 rounded-full bg-zinc-500" />
+                <span className="shrink-0 text-zinc-400">未登录</span>
+                <span
+                  className="shrink-0 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] leading-none text-amber-200"
+                  title={cachedTooltip}
+                >
+                  {cachedList.length} 条历史缓存
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="h-2 w-2 shrink-0 rounded-full bg-zinc-500" />
+                <span className="truncate text-zinc-400">当前未登录</span>
+              </>
+            )}
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1.5">
+            {activeDet && !activeDet.matchedSlotId && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={handleImportActive}
+                className="flex items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-1 text-[11px] font-semibold transition hover:brightness-105 disabled:opacity-45"
+                style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-fg)' }}
+              >
+                <Save className="h-3 w-3" />
+                <span>一键保存</span>
+              </button>
+            )}
+
             {!confirmClear ? (
               <button
                 type="button"
                 disabled={busy || Boolean(accState?.isGameRunning) || !activeDet}
                 onClick={() => setConfirmClear(true)}
-                className="flex items-center gap-1.5 rounded-lg border border-white/12 bg-white/[0.04] px-2.5 py-1 text-[11px] text-zinc-300 transition hover:border-amber-400/40 hover:bg-amber-500/15 hover:text-amber-200 disabled:opacity-40"
-                title="先自动备份当前快照，再安全移除本地登录文件以登录新账号（避免游戏内注销作废旧令牌）"
+                className="flex items-center gap-1 whitespace-nowrap rounded-lg border border-white/12 bg-white/[0.04] px-2.5 py-1 text-[11px] text-zinc-300 transition hover:border-amber-400/40 hover:bg-amber-500/15 hover:text-amber-200 disabled:opacity-40"
+                title="先自动备份再清空缓存，避免游戏内退出注销旧令牌"
               >
-                <Eraser className="h-3.5 w-3.5" />
-                <span>安全清缓存以登录新号</span>
+                <Eraser className="h-3 w-3" />
+                <span>清缓存登录新号</span>
               </button>
             ) : (
-              <div className="flex items-center gap-1.5 text-[11px]">
-                <span className="text-amber-200">确认清空？（将自动备份到 _last_before_clear）</span>
+              <div className="flex items-center gap-1 text-[11px]">
                 <button
                   type="button"
                   disabled={busy}
@@ -169,147 +224,82 @@ export function AccountManagerModal() {
                       '已备份并清空当前登录缓存，下次启动可登录新账号。',
                     );
                   }}
-                  className="rounded bg-amber-500/25 px-2 py-0.5 font-semibold text-amber-200 hover:bg-amber-500/35"
+                  className="rounded bg-amber-500/25 px-2 py-1 font-semibold text-amber-200 hover:bg-amber-500/35"
                 >
                   确认
                 </button>
                 <button
                   type="button"
                   onClick={() => setConfirmClear(false)}
-                  className="rounded bg-white/10 px-2 py-0.5 text-zinc-300 hover:bg-white/20"
+                  className="rounded bg-white/10 px-2 py-1 text-zinc-300 hover:bg-white/20"
                 >
                   取消
                 </button>
               </div>
             )}
+
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void runAction(() => loadAccounts(server.serverId), '已刷新检测。')}
+              className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/12 bg-white/[0.04] text-zinc-300 transition hover:bg-white/10 hover:text-white disabled:opacity-40"
+              title="刷新检测"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+            </button>
+
+            <button
+              type="button"
+              disabled={!isBili && !server.isInstalled}
+              onClick={() =>
+                void rpc('servers.openFolder', { serverId: server.serverId, kind: 'hesdk' }).catch(showError)
+              }
+              className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/12 bg-white/[0.04] text-zinc-300 transition hover:bg-white/10 hover:text-white disabled:opacity-40"
+              title={isBili ? '打开账号缓存目录' : '打开账号目录'}
+            >
+              <FolderOpen className="h-3.5 w-3.5" />
+            </button>
           </div>
-
-          {accState?.inspectionError ? (
-            <div className="text-xs text-red-300">{accState.inspectionError}</div>
-          ) : !accState?.sdkDirExists ? (
-            <div className="text-xs text-zinc-400">
-              {isBili
-                ? '未检测到 Bilibili 账号缓存目录（%TEMP%\\gamecache_17658），请先启动并登录一次 B 服客户端。'
-                : `未检测到 HeSDK 数据目录，请先启动一次${server.shortLabel}客户端。`}
-            </div>
-          ) : !activeDet && cachedList.length === 0 ? (
-            <div className="text-xs text-zinc-400">当前客户端尚未登录账号。启动游戏并完成登录后，点击「刷新检测」即可一键保存。</div>
-          ) : (
-            <div className="flex flex-col gap-2.5">
-              {activeDet && (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-400/20 bg-emerald-500/[0.06] px-3.5 py-2.5">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 text-xs">
-                      <UserCheck className="h-3.5 w-3.5 text-emerald-300" />
-                      <span className="font-semibold text-white">{activeDet.nickname || '未读取昵称'}</span>
-                      <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] text-emerald-200">
-                        {isBili ? '当前活跃 (B站SDK)' : '当前活跃 (onekey)'}
-                      </span>
-                      <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-zinc-200">
-                        {formatChannelName(activeDet.channelName)}
-                      </span>
-                      {activeDet.isExpired && (
-                        <span className="rounded bg-red-500/20 px-1.5 py-0.5 text-[10px] text-red-200">已过期</span>
-                      )}
-                    </div>
-                    <div className="font-mono-tech mt-1 flex flex-wrap gap-3 text-[11px] text-zinc-400">
-                      <span>区服: {activeDet.gameServerId || '-'}</span>
-                      <span>UID哈希: {formatShortHash(activeDet.sdkUidHash)}</span>
-                      <span>登录: {formatUnixSeconds(activeDet.userLoginTime)}</span>
-                      <span>到期: {formatUnixMsDate(activeDet.expireTime)}</span>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={handleImportActive}
-                    className="flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition hover:brightness-105 disabled:opacity-50"
-                    style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-fg)' }}
-                  >
-                    <Save className="h-3.5 w-3.5" />
-                    <span>{activeDet.matchedSlotId ? '更新已绑定槽位' : '一键保存当前账号'}</span>
-                  </button>
-                </div>
-              )}
-
-              {cachedList.map((cached) => (
-                <div
-                  key={cached.sdkUidHash}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400/20 bg-amber-500/[0.05] px-3.5 py-2.5 text-xs"
-                >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="font-semibold text-amber-100">{cached.nickname || '历史缓存账号'}</span>
-                      <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] text-amber-200">
-                        UserData 缓存
-                      </span>
-                      <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-zinc-200">
-                        {formatChannelName(cached.channelName)}
-                      </span>
-                      {cached.matchedSlotId && (
-                        <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] text-emerald-200">
-                          已在槽位中
-                        </span>
-                      )}
-                    </div>
-                    <div className="font-mono-tech mt-1 text-[11px] text-zinc-400">
-                      区服: {cached.gameServerId || '-'} · UID哈希: {formatShortHash(cached.sdkUidHash)} · 登录: {formatUnixSeconds(cached.userLoginTime)}
-                    </div>
-                  </div>
-                  <span className="max-w-[240px] text-[10px] leading-relaxed text-amber-200/80">
-                    {cached.matchedSlotId
-                      ? '已关联本地槽位。'
-                      : '提示：请先保存上方当前账号，再点击「安全清缓存」或切入该号登录一次，即可录入为独立完整快照。'}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-
-        {/* Add Account Slot Bar */}
-        <AccountAddBar
-          value={newRemark}
-          onChange={setNewRemark}
-          onSubmit={handleAdd}
-          disabled={busy}
-          placeholder="输入新槽位备注（如：官服主号 / B站小号）..."
-          buttonLabel="添加空槽位"
-        />
+        </div>
 
         {/* Account Slots List */}
         <div className="flex flex-col gap-2">
           {!accState || accState.accounts.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-white/12 py-8 text-center text-xs text-zinc-400">
-              尚未添加账号槽位。推荐直接点击上方「一键保存当前账号」。
+            <div className="rounded-xl border border-dashed border-white/12 py-10 text-center text-xs text-zinc-400">
+              暂无账号，在上方添加槽位后点击「记录当前登录」，或直接点「一键保存」。
             </div>
           ) : (
             accState.accounts.map((acc) => {
               const badges: AccountSlotBadge[] = [];
               if (acc.isDefault) badges.push({ label: '默认', tone: 'accent' });
-              if (acc.isActiveNow) badges.push({ label: '当前客户端', tone: 'success' });
+              if (acc.isActiveNow) badges.push({ label: '当前', tone: 'info' });
               badges.push({
-                label: acc.hasSnapshot ? '已存快照' : '空槽位',
-                tone: acc.hasSnapshot ? 'info' : 'neutral',
+                label: acc.hasSnapshot ? '已备份' : '未备份',
+                tone: acc.hasSnapshot ? 'success' : 'neutral',
               });
 
-              const subtitle = [
-                acc.nickname || '未记录昵称',
+              const subtitle =
+                [acc.nickname, acc.channelName ? formatChannelName(acc.channelName) : '']
+                  .filter(Boolean)
+                  .join(' · ') || undefined;
+
+              const subtitleTitle = [
+                acc.nickname || '',
                 acc.channelName ? formatChannelName(acc.channelName) : '',
                 acc.gameServerId ? `服${acc.gameServerId}` : '',
-                acc.sdkUidHash ? formatShortHash(acc.sdkUidHash) : '',
+                acc.sdkUidHash ? `UID ${formatShortHash(acc.sdkUidHash)}` : '',
                 acc.lastCapturedAt ? `备份于 ${acc.lastCapturedAt}` : '',
               ]
                 .filter(Boolean)
-                .join(' · ');
+                .join(' · ') || undefined;
 
               return (
                 <AccountSlotRow
                   key={acc.id}
                   remark={acc.remark}
                   subtitle={subtitle}
+                  subtitleTitle={subtitleTitle}
                   enabled={acc.enabled}
-                  enabledTitle="启用后可在启动栏下拉框中选择"
                   onToggleEnabled={(checked) =>
                     void runAction(() =>
                       rpc('accounts.setEnabled', {
@@ -330,16 +320,16 @@ export function AccountManagerModal() {
                   }}
                   onSubmitEdit={() => handleRenameSubmit(acc.id)}
                   onCancelEdit={() => setEditingId(null)}
-                  backupLabel="覆盖保存"
+                  backupLabel="记录当前登录"
                   backupDisabled={busy || !activeDet}
                   onBackup={() =>
                     void runAction(
                       () => rpc('accounts.backup', { serverId: server.serverId, accountId: acc.id }),
-                      `已将当前登录态保存至「${acc.remark}」。`,
+                      `已保存当前登录态到账号「${acc.remark}」。`,
                     )
                   }
                   hasSnapshot={acc.hasSnapshot}
-                  applyLabel="立即应用"
+                  applyLabel="应用"
                   applyDisabled={busy || Boolean(accState.isGameRunning)}
                   onApply={() =>
                     void runAction(
@@ -349,7 +339,7 @@ export function AccountManagerModal() {
                           accountId: acc.id,
                           setAsDefault: true,
                         }),
-                      `已切换至「${acc.remark}」并设为默认账号。`,
+                      `已切换为「${acc.remark}」并设为默认账号。`,
                     )
                   }
                   defaultDisabled={busy}
@@ -374,10 +364,8 @@ export function AccountManagerModal() {
           )}
         </div>
 
-        <p className="text-[11px] leading-relaxed text-zinc-500">
-          {isBili
-            ? '提示：B 服登录态保存在 %TEMP%\\gamecache_17658 中，系统清理临时文件可能导致掉线；保存快照后启动 B 服时若缓存缺失会自动从默认快照恢复。切换新号前请先保存当前账号 → 点上方「安全清缓存以登录新号」→ 启动登录新号 → 退出后再保存。'
-            : '提示：请勿在游戏内点击「退出登录」来切换账号，否则服务端可能会注销旧令牌。正确方式为：保存当前账号 → 点上方「安全清缓存以登录新号」→ 启动并登录新号 → 退出游戏后再点「一键保存当前账号」。快照受 Windows DPAPI 保护，仅限本机当前用户使用。'}
+        <p className="text-[11px] text-zinc-500">
+          切号请勿在游戏内点退出登录，先保存再用「清缓存」登录新号。
         </p>
       </div>
     </ModalShell>

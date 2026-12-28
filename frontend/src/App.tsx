@@ -1,5 +1,7 @@
-import { memo, useEffect, useLayoutEffect } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef } from 'react';
+import { scheduleStartupUpdateCheck } from '@launcher-kit/ui';
 import { isWebView2, rpc } from './bridge/client';
+import type { AppUpdateInfo } from './bridge/types';
 import { GameSidebar } from './components/GameSidebar';
 import { HeroBackdrop } from './components/HeroBackdrop';
 import { LaunchCommandBar } from './components/LaunchCommandBar';
@@ -72,14 +74,35 @@ const LauncherSurface = memo(function LauncherSurface({ lowResource }: { lowReso
 });
 
 export default function App() {
+  const ready = useLauncherStore((s) => s.booted && !s.bootError);
   const active = useLauncherStore((s) => Boolean(s.modal));
   const bootstrap = useLauncherStore((s) => s.bootstrap);
+  const setAvailableUpdate = useLauncherStore((s) => s.setAvailableUpdate);
+  const pushToast = useLauncherStore((s) => s.pushToast);
   const lowResource = useLowResourceMode();
   const nativeHost = isWebView2();
+  const checkedUpdateRef = useRef(false);
 
   useEffect(() => {
     void bootstrap();
   }, [bootstrap]);
+
+  useEffect(() => {
+    return scheduleStartupUpdateCheck({
+      enabled: ready && nativeHost && !checkedUpdateRef.current,
+      delayMs: 1500,
+      check: async () => {
+        checkedUpdateRef.current = true;
+        const useMirror = useLauncherStore.getState().settings?.useUpdateMirror ?? true;
+        const info = await rpc<AppUpdateInfo>('app.checkUpdate', { useMirror });
+        return { ...info, sourceName: info.sourceName || undefined };
+      },
+      onAvailable: (info) => {
+        setAvailableUpdate(info);
+        pushToast('info', `发现新版本 v${info.latestVersion}，可在设置中更新`);
+      },
+    });
+  }, [ready, nativeHost, setAvailableUpdate, pushToast]);
 
   useLayoutEffect(() => {
     if (nativeHost) void rpc('window.setOverlayMode', { active }).catch(() => {});

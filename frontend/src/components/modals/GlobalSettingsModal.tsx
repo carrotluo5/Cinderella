@@ -44,34 +44,33 @@ const POST_LAUNCH_OPTIONS: ReadonlyArray<{
   {
     value: 'keep',
     label: '保持窗口',
-    description: '启动游戏后保留启动器窗口，继续计时并支持退出后自动刷新账号快照。',
+    description: '保留窗口并继续计时',
   },
   {
     value: 'tray',
     label: '隐藏至托盘',
-    description: '启动游戏后隐藏至系统托盘，游戏退出后自动恢复（自动开启托盘图标）。',
+    description: '隐藏到托盘，退出游戏后恢复',
   },
   {
     value: 'close',
     label: '退出启动器',
-    description: '启动游戏后退出启动器，退出后将停止本地时长统计与自动快照刷新。',
+    description: '退出后暂停统计与快照刷新',
   },
 ];
 
 const CLOSE_OPTIONS: ReadonlyArray<{
   value: CloseWindowAction;
   label: string;
-  description: string;
+  description?: string;
 }> = [
   {
     value: 'exit',
     label: '直接退出',
-    description: '点击关闭按钮时直接退出启动器。',
   },
   {
     value: 'tray',
     label: '最小化到托盘',
-    description: '点击关闭按钮时隐藏至系统托盘继续驻留（自动开启托盘图标）。',
+    description: '隐藏到托盘继续运行',
   },
 ];
 
@@ -79,19 +78,19 @@ const ACCENT_OPTIONS = [
   {
     id: 'server' as const,
     label: '跟随当前区服',
-    description: '官服苍蓝 / B服粉樱 / 国际服香槟金',
+    description: '按区服自动配色',
     swatch: 'linear-gradient(135deg,#84BDF7,#FB7299,#E8D5A3)',
   },
   {
     id: 'azure' as const,
     label: '固定厄什栗苍蓝',
-    description: '#84BDF7 蓝色助手形态色调',
+    description: '#84BDF7 苍蓝',
     swatch: '#84BDF7',
   },
   {
     id: 'champagne' as const,
     label: '固定白银香槟金',
-    description: '#E8D5A3 维多利亚怀表色调',
+    description: '#E8D5A3 香槟金',
     swatch: '#E8D5A3',
   },
 ];
@@ -144,13 +143,13 @@ export function GlobalSettingsModal() {
           <SettingsGroup title="游戏与账号运行">
             <SettingsToggle
               title="游戏退出后自动刷新账号快照"
-              description="若当前客户端活跃账号已绑定到槽位，退出游戏时自动同步最新登录态。"
+              description="退出游戏后自动更新已绑定槽位"
               checked={settings.autoRefreshAccountOnExit}
               onChange={(v) => void updateSettings({ autoRefreshAccountOnExit: v }).catch(showError)}
             />
             <SettingsToggle
               title="游戏运行时低资源模式"
-              description="切出启动器时暂停视频和轮播，最小化后尝试挂起页面。计时继续。"
+              description="最小化或切出时暂停动画，节省占用"
               checked={settings.lowResourceMode}
               onChange={(v) => void updateSettings({ lowResourceMode: v }).catch(showError)}
             />
@@ -177,7 +176,7 @@ export function GlobalSettingsModal() {
             />
             <SettingsToggle
               title="显示系统托盘图标"
-              description="关闭托盘图标时，将同步取消最小化到托盘与启动后隐藏至托盘。"
+              description="关闭后将同时取消托盘隐藏"
               checked={settings.showTrayIcon}
               onChange={(v) => {
                 const patch = trayVisibilityToPatch(v);
@@ -196,7 +195,7 @@ export function GlobalSettingsModal() {
               onChange={(v) => void updateSettings({ requireAdminOnStartup: v }).catch(showError)}
               badge={appInfo?.isElevated ? '已提权 · 重启生效' : '重启生效'}
               badgeTone={appInfo?.isElevated ? 'success' : 'neutral'}
-              description="如遇游戏进程提权导致无法读取或结束进程可开启。"
+              description="无法读写或结束游戏进程时开启"
               action={
                 !appInfo?.isElevated ? (
                   <button
@@ -279,7 +278,7 @@ export function GlobalSettingsModal() {
                   </span>
                 </div>
                 <p className="mt-0.5 truncate text-[11px] text-zinc-400">
-                  《白银之城》三服管理与多账号快照切换启动器（快照受 DPAPI 保护）
+                  《白银之城》多区服启动器
                 </p>
               </div>
             </div>

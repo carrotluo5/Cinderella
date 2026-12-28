@@ -119,7 +119,7 @@ export function ServerSettingsModal() {
           </div>
 
           <div>
-            <div className="mb-1.5 font-semibold text-zinc-300">官方启动器目录（用于直启常量提取与更新游戏）</div>
+            <div className="mb-1.5 font-semibold text-zinc-300">官方启动器目录</div>
             <div className="flex items-center gap-2">
               <div className="font-mono-tech flex-1 truncate rounded-xl border border-white/10 bg-black/35 px-3 py-2 text-zinc-200">
                 {server.launcherRootPath || '未绑定'}
@@ -141,8 +141,8 @@ export function ServerSettingsModal() {
           <div className="mb-2.5 font-semibold text-white">启动方式</div>
           <div className="grid grid-cols-2 gap-2.5">
             {([
-              ['direct', '免官方启动器直启', '动态读取官方启动器握手参数并通过共享内存直启 Shipping.exe'],
-              ['official', '调用官方启动器启动', '先应用账号快照，再唤起官方 Launcher.exe（最稳妥）'],
+              ['direct', '直接启动', '跳过官方启动器直接启动游戏'],
+              ['official', '通过官启启动', '切换账号后唤起官方启动器'],
             ] as const).map(([value, title, desc]) => {
               const active = server.launchMode === value;
               return (
@@ -190,7 +190,7 @@ export function ServerSettingsModal() {
           <div className="overflow-hidden rounded-xl border border-white/10 bg-white/[0.03]">
             <SettingsToggle
               title="启动前自动应用账号"
-              description="关闭后仅手动管理快照"
+              description="启动时自动写入所选账号"
               checked={server.accountSwitchEnabled}
               onChange={(checked) => void saveField({ accountSwitchEnabled: checked })}
             />
@@ -221,19 +221,19 @@ export function ServerSettingsModal() {
           </div>
 
           <div>
-            <div className="mb-1.5 font-semibold text-zinc-300">DeviceUDID 覆盖（留空读取注册表）</div>
+            <div className="mb-1.5 font-semibold text-zinc-300">设备标识 (可选)</div>
             <div className="flex gap-1.5">
               <input
                 type="text"
                 value={udidOverride}
                 onChange={(e) => setUdidOverride(e.target.value)}
-                placeholder="默认自动读取官方注册表"
+                placeholder="留空自动读取"
                 className="font-mono-tech flex-1 rounded-xl border border-white/12 bg-black/35 px-3 py-2 text-white outline-none focus:border-white/35"
               />
               <button
                 type="button"
                 disabled={busy}
-                onClick={() => void saveField({ deviceUdidOverride: udidOverride }, '已保存 DeviceUDID 设置。')}
+                onClick={() => void saveField({ deviceUdidOverride: udidOverride }, '已保存设备标识。')}
                 className="rounded-xl bg-white/10 px-3 py-2 text-white hover:bg-white/20"
               >
                 保存
@@ -274,13 +274,13 @@ export function ServerSettingsModal() {
             disabled={server.isRunning || !server.isInstalled}
             onClick={() =>
               void rpc<{ removed: number }>('servers.clearWebCache', { serverId: server.serverId })
-                .then((r) => pushToast('success', `已清理 ${r.removed} 个网页缓存目录（不影响账号快照）。`))
+                .then((r) => pushToast('success', `已清理 ${r.removed} 个网页缓存目录`))
                 .catch(showError)
             }
             className="flex items-center gap-1.5 rounded-xl border border-white/12 px-3 py-2 text-zinc-300 hover:bg-white/10 disabled:opacity-40"
           >
             <Trash2 className="h-3.5 w-3.5" />
-            <span>清理 webcache</span>
+            <span>清理网页缓存</span>
           </button>
         </section>
       </div>

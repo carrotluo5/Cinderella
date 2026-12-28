@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { resolveThemeTokens } from '../src/theme/serverThemes.ts';
 import { matchesServerScope } from '../src/utils/toolIcons.ts';
 import { formatBytes, formatChannelName, formatDuration, formatShortHash } from '../src/utils/format.ts';
-import { resolveEffectiveAccountId } from '../src/store/useLauncherStore.ts';
+import { resolveEffectiveAccountId, useLauncherStore } from '../src/store/useLauncherStore.ts';
 import { bindModalEscape } from '../src/components/modals/ModalHost.tsx';
 import type { AccountState } from '../src/bridge/types.ts';
 
@@ -83,4 +83,21 @@ test('format helpers map channels, durations, and hashes cleanly', () => {
   assert.equal(formatBytes(512), '512 B');
   assert.equal(formatBytes(1024), '1.0 KB');
   assert.equal(formatBytes(5 * 1024 * 1024), '5.0 MB');
+});
+
+test('useLauncherStore setAvailableUpdate stores and clears update info', () => {
+  const store = useLauncherStore.getState();
+  assert.equal(store.availableUpdate, null);
+  const sample = {
+    currentVersion: '0.2.0',
+    latestVersion: '0.3.0',
+    available: true,
+    releaseUrl: 'https://github.com/example/releases/tag/v0.3.0',
+    downloadBytes: 1024,
+    sourceName: 'GitHub',
+  };
+  store.setAvailableUpdate(sample);
+  assert.deepEqual(useLauncherStore.getState().availableUpdate, sample);
+  store.setAvailableUpdate(null);
+  assert.equal(useLauncherStore.getState().availableUpdate, null);
 });

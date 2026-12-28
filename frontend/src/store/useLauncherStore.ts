@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import type { AppUpdateSummary } from '@launcher-kit/ui';
 import { onBridgeEvent, rpc } from '../bridge/client';
 import type {
   AccountState,
@@ -42,6 +43,7 @@ interface LauncherStore {
   globalSettingsTab: GlobalSettingsTab;
   launchBusy: Record<string, boolean>;
   stopBusy: Record<string, boolean>;
+  availableUpdate: AppUpdateSummary | null;
   toasts: ToastItem[];
 
   bootstrap: () => Promise<void>;
@@ -58,6 +60,7 @@ interface LauncherStore {
   openOfficialLauncher: (serverId: ServerId) => Promise<void>;
   openModal: (kind: ModalKind, tab?: GlobalSettingsTab) => void;
   closeModal: () => void;
+  setAvailableUpdate: (info: AppUpdateSummary | null) => void;
   pushToast: (kind: ToastItem['kind'], message: string) => void;
   dismissToast: (id: number) => void;
 }
@@ -92,6 +95,7 @@ export const useLauncherStore = create<LauncherStore>((set, get) => ({
   globalSettingsTab: 'general',
   launchBusy: {},
   stopBusy: {},
+  availableUpdate: null,
   toasts: [],
 
   bootstrap: async () => {
@@ -257,6 +261,8 @@ export const useLauncherStore = create<LauncherStore>((set, get) => ({
   },
 
   closeModal: () => set({ modal: null }),
+
+  setAvailableUpdate: (info) => set({ availableUpdate: info }),
 
   pushToast: (kind, message) => {
     const id = ++toastSeq;

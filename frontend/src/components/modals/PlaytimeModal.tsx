@@ -27,7 +27,7 @@ export function PlaytimeModal() {
   return (
     <ModalShell
       title={`游玩时长统计 — ${server.displayName}`}
-      subtitle="本地按自然日记录，通过本启动器直启时自动累计"
+      subtitle="按自然日自动统计本地游玩时长"
       widthClass="w-[660px]"
       onClose={closeModal}
     >

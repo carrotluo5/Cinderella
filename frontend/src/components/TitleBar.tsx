@@ -1,4 +1,4 @@
-import { PlaytimePill } from '@launcher-kit/ui';
+import { PlaytimePill, UpdateAvailablePill } from '@launcher-kit/ui';
 import { useState } from 'react';
 import { HardDrive, Minus, RefreshCw, Settings, X } from 'lucide-react';
 import { rpc } from '../bridge/client';
@@ -10,6 +10,7 @@ export function TitleBar() {
   const loadTemplate = useLauncherStore((s) => s.loadTemplate);
   const loadAccounts = useLauncherStore((s) => s.loadAccounts);
   const openModal = useLauncherStore((s) => s.openModal);
+  const availableUpdate = useLauncherStore((s) => s.availableUpdate);
   const pushToast = useLauncherStore((s) => s.pushToast);
 
   const [refreshing, setRefreshing] = useState(false);
@@ -104,8 +105,15 @@ export function TitleBar() {
         }}
       />
 
-      {/* Right: playtime pill and 3 equal-level circular buttons */}
+      {/* Right: update pill, playtime pill and 3 equal-level circular buttons */}
       <div className="pointer-events-auto flex shrink-0 items-center gap-2">
+        {availableUpdate?.available && availableUpdate.latestVersion && (
+          <UpdateAvailablePill
+            version={availableUpdate.latestVersion}
+            onClick={() => openModal('globalSettings', 'about')}
+          />
+        )}
+
         {server && (
           <PlaytimePill
             weekHours={server.weekPlaytimeHours}

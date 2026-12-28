@@ -432,7 +432,7 @@ export function ManageToolsModal() {
   return (
     <ModalShell
       title="管理与排序快捷工具"
-      subtitle="左侧工具栏可拖拽排序或拖离移除；右侧可添加内置站点或自定义工具网站"
+      subtitle="左侧可拖拽排序或拖出移除，右侧可添加快捷网站"
       widthClass="w-[840px]"
       onClose={closeModal}
     >
@@ -620,7 +620,7 @@ export function ManageToolsModal() {
                         void runProbe(trimmed);
                       }
                     }}
-                    placeholder="网站地址，如 https://gucia-library.pages.dev/"
+                    placeholder="网址，如 https://gucia-library.pages.dev/"
                     className="h-9 min-w-0 flex-1 rounded-[8px] border border-white/10 bg-black/25 px-3 text-xs text-white placeholder:text-zinc-500 focus:border-[var(--accent)] focus:outline-none"
                   />
                   <button
@@ -645,7 +645,7 @@ export function ManageToolsModal() {
                     data-testid="custom-tool-name-input"
                     value={nameInput}
                     onChange={(e) => setNameInput(e.target.value)}
-                    placeholder="工具名称（识别成功后自动填充，可自定义）"
+                    placeholder="名称（留空自动识别）"
                     className="h-9 min-w-0 flex-1 rounded-[8px] border border-white/10 bg-black/25 px-3 text-xs text-white placeholder:text-zinc-500 focus:border-[var(--accent)] focus:outline-none"
                   />
                   {useNativeAssets && (
