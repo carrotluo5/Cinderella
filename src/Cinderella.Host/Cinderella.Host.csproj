@@ -35,6 +35,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\shared\launcher-kit\src\LauncherKit.Host.Wpf\LauncherKit.Host.Wpf.csproj" />
     <ProjectReference Include="..\Cinderella.Core\Cinderella.Core.csproj" />
   </ItemGroup>
 

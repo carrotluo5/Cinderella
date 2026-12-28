@@ -1,6 +1,10 @@
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 
+Write-Host '[build] Check LauncherKit submodule state...'
+& (Join-Path $root 'shared\launcher-kit\scripts\check-kit-sync.ps1') -RepoRoot $root -SkipFetch
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
 Write-Host '[build] Frontend tests and build...'
 Push-Location (Join-Path $root 'frontend')
 try {
@@ -13,12 +17,8 @@ try {
 }
 
 Write-Host '[build] Verify zero backdrop-blur/backdrop-filter in frontend/src...'
-$hits = Get-ChildItem -LiteralPath (Join-Path $root 'frontend\src') -Recurse -File |
-    Select-String -Pattern 'backdrop-blur|backdrop-filter'
-if ($hits) {
-    $hits | ForEach-Object { Write-Error "Forbidden CSS blur found: $($_.Path):$($_.LineNumber): $($_.Line)" }
-    exit 1
-}
+& (Join-Path $root 'shared\launcher-kit\scripts\check-no-backdrop-filter.ps1') -Paths (Join-Path $root 'frontend\src')
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Write-Host '[build] Build Cinderella.sln (Release x64 -> release)...'
 $outDir = Join-Path $root 'release\'

@@ -1,5 +1,5 @@
-using System;
 using System.Windows;
+using LauncherKit.Host.Wpf;
 
 namespace Cinderella.Host
 {
@@ -8,8 +8,7 @@ namespace Cinderella.Host
         protected override void OnExit(ExitEventArgs e)
         {
             base.OnExit(e);
-            // Collect unreachable WebView2 wrappers while UI thread still exists (Runtime 158 0xC0000409 guard).
-            GC.Collect();
+            DualIslandWindowHelper.CollectWebView2OnExit();
         }
     }
 }

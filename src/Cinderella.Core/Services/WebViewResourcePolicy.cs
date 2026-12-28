@@ -1,45 +1,20 @@
 using System;
 using System.Threading.Tasks;
+using KitResourcePolicy = LauncherKit.Core.WebView.WebViewResourcePolicy;
 
 namespace Cinderella.Core.Services
 {
     public sealed class WebViewResourcePolicy : IDisposable
     {
-        private bool _pending;
-        private bool _disposed;
+        private readonly KitResourcePolicy _inner = new();
 
-        public bool ShouldSuspend { get; private set; }
+        public bool ShouldSuspend => _inner.ShouldSuspend;
 
-        public async Task ApplyAsync(
+        public Task ApplyAsync(
             bool hiddenToTray, bool minimized, bool enabled, bool gameRunning,
-            Func<Task<bool>> trySuspend, Action resume)
-        {
-            if (_disposed) return;
-            var previous = ShouldSuspend;
-            ShouldSuspend = hiddenToTray || (minimized && enabled && gameRunning);
-            if (!ShouldSuspend)
-            {
-                if (previous) resume();
-                return;
-            }
+            Func<Task<bool>> trySuspend, Action resume) =>
+            _inner.ApplyAsync(hiddenToTray, minimized, enabled, gameRunning, trySuspend, resume);
 
-            if (_pending) return;
-            _pending = true;
-            try
-            {
-                if (await trySuspend() && !_disposed && !ShouldSuspend)
-                    resume();
-            }
-            finally
-            {
-                _pending = false;
-            }
-        }
-
-        public void Dispose()
-        {
-            _disposed = true;
-            ShouldSuspend = false;
-        }
+        public void Dispose() => _inner.Dispose();
     }
 }

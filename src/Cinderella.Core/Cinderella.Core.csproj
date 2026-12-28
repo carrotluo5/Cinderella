@@ -17,6 +17,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\shared\launcher-kit\src\LauncherKit.Core\LauncherKit.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="Cinderella.Core.Tests" />
   </ItemGroup>
 </Project>

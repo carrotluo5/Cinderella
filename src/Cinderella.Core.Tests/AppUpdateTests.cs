@@ -209,7 +209,7 @@ namespace Cinderella.Core.Tests
             {
                 foreach (var path in new[]
                 {
-                    "Cinderella.exe", "Cinderella.dll", "Cinderella.Core.dll",
+                    "Cinderella.exe", "Cinderella.dll", "Cinderella.Core.dll", "LauncherKit.Core.dll",
                     "Cinderella.deps.json", "Cinderella.runtimeconfig.json",
                     "wwwroot/index.html", extraEntry
                 })

@@ -8,6 +8,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Cinderella.Host", "src\Cind
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Cinderella.Core.Tests", "src\Cinderella.Core.Tests\Cinderella.Core.Tests.csproj", "{B4C1A201-6F3E-4B18-9A10-100000000003}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LauncherKit.Core", "shared\launcher-kit\src\LauncherKit.Core\LauncherKit.Core.csproj", "{B4C1A201-6F3E-4B18-9A10-100000000010}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LauncherKit.Host.Wpf", "shared\launcher-kit\src\LauncherKit.Host.Wpf\LauncherKit.Host.Wpf.csproj", "{B4C1A201-6F3E-4B18-9A10-100000000011}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|x64 = Debug|x64
@@ -26,6 +30,14 @@ Global
 		{B4C1A201-6F3E-4B18-9A10-100000000003}.Debug|x64.Build.0 = Debug|x64
 		{B4C1A201-6F3E-4B18-9A10-100000000003}.Release|x64.ActiveCfg = Release|x64
 		{B4C1A201-6F3E-4B18-9A10-100000000003}.Release|x64.Build.0 = Release|x64
+		{B4C1A201-6F3E-4B18-9A10-100000000010}.Debug|x64.ActiveCfg = Debug|x64
+		{B4C1A201-6F3E-4B18-9A10-100000000010}.Debug|x64.Build.0 = Debug|x64
+		{B4C1A201-6F3E-4B18-9A10-100000000010}.Release|x64.ActiveCfg = Release|x64
+		{B4C1A201-6F3E-4B18-9A10-100000000010}.Release|x64.Build.0 = Release|x64
+		{B4C1A201-6F3E-4B18-9A10-100000000011}.Debug|x64.ActiveCfg = Debug|x64
+		{B4C1A201-6F3E-4B18-9A10-100000000011}.Debug|x64.Build.0 = Debug|x64
+		{B4C1A201-6F3E-4B18-9A10-100000000011}.Release|x64.ActiveCfg = Release|x64
+		{B4C1A201-6F3E-4B18-9A10-100000000011}.Release|x64.Build.0 = Release|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

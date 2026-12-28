@@ -3,28 +3,19 @@ using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Linq;
-using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Input;
-using System.Windows.Interop;
-using Media = System.Windows.Media;
-using MediaAnim = System.Windows.Media.Animation;
 using Microsoft.Web.WebView2.Core;
 using Cinderella.Core.Services;
 using Cinderella.Host.Bridge;
+using LauncherKit.Host.Wpf;
 using WinForms = System.Windows.Forms;
 
 namespace Cinderella.Host
 {
     public partial class MainWindow : Window
     {
-        private const int WmNclButtonDown = 0x00A1;
-        private const int HtCaption = 0x0002;
-
-        [DllImport("user32.dll")] private static extern bool ReleaseCapture();
-        [DllImport("user32.dll")] private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
-
         private readonly bool _isElevated;
         private readonly bool _startHidden;
         private readonly BridgeDispatcher _bridge;
@@ -35,7 +26,7 @@ namespace Cinderella.Host
         private bool _forceClosing;
         private bool _isHiddenToTray;
         private bool _lowResourceMode;
-        private bool _overlayActive;
+        private bool? _overlayActive;
 
         public MainWindow(bool isElevated, bool startHidden = false)
         {
@@ -43,10 +34,10 @@ namespace Cinderella.Host
             _startHidden = startHidden;
             InitializeComponent();
             WebView.DefaultBackgroundColor = Color.Transparent;
-            ApplyIslandClip();
+            DualIslandWindowHelper.ApplyIslandClip(WebView);
 
             _bridge = new BridgeDispatcher(this, isElevated);
-            _ghostWindowGuard = new WebViewGhostWindowGuard(Dispatcher);
+            _ghostWindowGuard = new WebViewGhostWindowGuard(Dispatcher, LogHelper.Log);
 
             StateChanged += OnWindowStateChanged;
             LocationChanged += (_, _) => _ghostWindowGuard.EnforceAll();
@@ -79,7 +70,7 @@ namespace Cinderella.Host
                 var wwwrootDir = Path.Combine(AppContext.BaseDirectory, "wwwroot");
                 Directory.CreateDirectory(wwwrootDir);
 
-                Environment.SetEnvironmentVariable("WEBVIEW2_DEFAULT_BACKGROUND_COLOR", "00FFFFFF");
+                DualIslandWindowHelper.ConfigureWebView2DefaultBackgroundEnvironment();
 
                 var env = await CoreWebView2Environment.CreateAsync(
                     browserExecutableFolder: null,
@@ -164,46 +155,15 @@ namespace Cinderella.Host
             }
         }
 
-        private void ApplyIslandClip()
-        {
-            // Keep locked with frontend layout: 12px shell padding, 94px left island, 10px gap, 1152px main stage island.
-            var leftIsland = new Media.RectangleGeometry(new Rect(12, 12, 94, 716), 16, 16);
-            var mainIsland = new Media.RectangleGeometry(new Rect(116, 12, 1152, 716), 16, 16);
-            var group = new Media.GeometryGroup { FillRule = Media.FillRule.Nonzero };
-            group.Children.Add(leftIsland);
-            group.Children.Add(mainIsland);
-            group.Freeze();
-            WebView.Clip = group;
-        }
-
         public void SetOverlayMode(bool active)
         {
             Dispatcher.BeginInvoke(() =>
-            {
-                if (_overlayActive == active) return;
-                _overlayActive = active;
-                var ease = new MediaAnim.CubicEase { EasingMode = MediaAnim.EasingMode.EaseOut };
-                var anim = new MediaAnim.DoubleAnimation(active ? 1.0 : 0.0, TimeSpan.FromMilliseconds(200))
-                {
-                    EasingFunction = ease
-                };
-                OuterGlassDimmer.BeginAnimation(OpacityProperty, anim);
-            });
+                DualIslandWindowHelper.AnimateOverlayDimmer(OuterGlassDimmer, active, ref _overlayActive));
         }
 
         public void BeginWindowDrag()
         {
-            Dispatcher.BeginInvoke(() =>
-            {
-                try
-                {
-                    var hwnd = new WindowInteropHelper(this).Handle;
-                    if (hwnd == IntPtr.Zero) return;
-                    ReleaseCapture();
-                    SendMessage(hwnd, WmNclButtonDown, new IntPtr(HtCaption), IntPtr.Zero);
-                }
-                catch { }
-            });
+            Dispatcher.BeginInvoke(() => DualIslandWindowHelper.BeginWindowDrag(this));
         }
 
         private void OuterGlassShell_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
@@ -311,17 +271,7 @@ namespace Cinderella.Host
             try
             {
                 var iconPath = Path.Combine(AppContext.BaseDirectory, "Resources", "cinderella.ico");
-                if (File.Exists(iconPath))
-                {
-                    try
-                    {
-                        Icon = Media.Imaging.BitmapFrame.Create(
-                            new Uri(iconPath, UriKind.Absolute),
-                            Media.Imaging.BitmapCreateOptions.None,
-                            Media.Imaging.BitmapCacheOption.OnLoad);
-                    }
-                    catch { }
-                }
+                DualIslandWindowHelper.TryApplyWindowIcon(this, iconPath, LogHelper.Log);
                 Icon icon = File.Exists(iconPath) ? new Icon(iconPath) : SystemIcons.Application;
                 _trayIcon = new WinForms.NotifyIcon
                 {
@@ -329,18 +279,14 @@ namespace Cinderella.Host
                     Text = "Cinderella · 白银之城启动器",
                     Visible = true
                 };
-                _trayMenu = new TrayMenuWindow();
-                _trayMenu.ToggleWindowRequested += () =>
-                {
-                    if (_isHiddenToTray || !IsVisible) RestoreFromTray();
-                    else HideToTray();
-                };
-                _trayMenu.OpenSettingsRequested += () =>
-                {
-                    RestoreFromTray();
-                    _bridge.Emit("app.openModal", new { kind = "globalSettings" });
-                };
-                _trayMenu.ExitRequested += ForceQuit;
+                var initialVersion = typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "0.1.0";
+                _trayMenu = new TrayMenuWindow(
+                    BuildTrayMenuItems(true),
+                    HandleTrayMenuSelection,
+                    headerTitle: "Cinderella",
+                    headerVersion: initialVersion,
+                    headerBadge: _isElevated ? "管理员" : null,
+                    headerIconPath: iconPath);
 
                 _trayIcon.MouseClick += (_, args) =>
                 {
@@ -357,7 +303,12 @@ namespace Cinderella.Host
                         Dispatcher.BeginInvoke(() =>
                         {
                             var ver = typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "0.1.0";
-                            _trayMenu.ShowNearCursor(!_isHiddenToTray && IsVisible, ver, _isElevated);
+                            _trayMenu.ShowNearCursor(
+                                BuildTrayMenuItems(!_isHiddenToTray && IsVisible),
+                                headerTitle: "Cinderella",
+                                headerVersion: ver,
+                                headerBadge: _isElevated ? "管理员" : null,
+                                headerIconPath: iconPath);
                         });
                     }
                 };
@@ -365,6 +316,32 @@ namespace Cinderella.Host
             catch (Exception ex)
             {
                 LogHelper.LogError(ex, "InitializeTrayIcon");
+            }
+        }
+
+        private static TrayMenuItemSpec[] BuildTrayMenuItems(bool isMainWindowVisible) =>
+        [
+            new TrayMenuItemSpec("toggle", isMainWindowVisible ? "隐藏到托盘" : "显示主窗口"),
+            new TrayMenuItemSpec("settings", "设置"),
+            new TrayMenuItemSpec("sep", "", IsSeparator: true),
+            new TrayMenuItemSpec("exit", "退出", IsDanger: true)
+        ];
+
+        private void HandleTrayMenuSelection(string itemId)
+        {
+            switch (itemId)
+            {
+                case "toggle":
+                    if (_isHiddenToTray || !IsVisible) RestoreFromTray();
+                    else HideToTray();
+                    break;
+                case "settings":
+                    RestoreFromTray();
+                    _bridge.Emit("app.openModal", new { kind = "globalSettings" });
+                    break;
+                case "exit":
+                    ForceQuit();
+                    break;
             }
         }
 

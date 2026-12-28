@@ -2,7 +2,15 @@
 
 This guide is for maintainers and coding agents. Player-facing installation and usage instructions are in the [README](../README.md).
 
-**Derivation**: **Cinderella** is derived from and adapted from **[TalosLauncher](https://github.com/carrotluo5/TalosLauncher)** (Apache License 2.0), which itself builds on architecture/patterns from [Xel Launcher](https://github.com/lTinchl/Xel-Launcher) (Apache License 2.0). Cinderella reuses TalosLauncher's .NET 10 (`x64`) + WPF + `WebView2CompositionControl` + React 19 / TypeScript / Tailwind CSS v4 / Zustand / Framer Motion dual-island shell, `StageFrost` cropping pipeline, `WebViewGhostWindowGuard`, Pointer Events `ManageToolsModal`, and self-updating release pipeline, while replacing game discovery, launch handshakes, account switching, and official notice templates for *Silver Palace* (《白银之城》) CN and Global clients.
+**Derivation & Shared Base**: **Cinderella** is derived from and adapted from **[TalosLauncher](https://github.com/carrotluo5/TalosLauncher)** (Apache License 2.0), which itself builds on architecture/patterns from [Xel Launcher](https://github.com/lTinchl/Xel-Launcher) (Apache License 2.0). Shared non-domain launcher infrastructure (RPC processor, WebView2 dual-island geometry/clip/ghost-window guard/tray flyout, website icon service, Bilibili SQLite/cache safety primitives, mirror-first self-updater, and `@launcher-kit/ui` components/styles) lives in the **[LauncherKit](https://github.com/carrotluo5/LauncherKit)** Git submodule at `shared/launcher-kit`. Game discovery, launch handshakes, account switching, and official notice templates remain Cinderella-specific for *Silver Palace* (《白银之城》) CN, Bilibili, and Global clients.
+
+### LauncherKit Submodule Governance
+- **Single write source**: `E:\Agent项目\LauncherKit` is the ONLY editable copy; `shared/launcher-kit` inside Cinderella is strictly read-only.
+- **Pre-work sync check**: run `powershell -ExecutionPolicy Bypass -File .\shared\launcher-kit\scripts\check-kit-sync.ps1` before modifying Cinderella. It fails if `shared/launcher-kit` is dirty, warns about uncommitted/unpushed edits in a sibling `..\LauncherKit` checkout, and shows new `origin/main` commits (highlighting `BREAKING` commits). Sync first for normal development; urgent hotfixes may stay pinned.
+- **Strict review gate**: if a task needs changes to `LauncherKit`, STOP, explain why it belongs in the base, list API/behavior changes and impact on both `TalosLauncher` and `Cinderella`, obtain explicit user approval, and edit only inside `E:\Agent项目\LauncherKit`.
+- **Cross-app pre-merge verification (Option 4 Method 1)**: push a feature branch on the `LauncherKit` remote, test downstream apps against that branch/commit, then merge to `main` (no local path override hacks).
+- **Dedicated sync commits**: commit submodule pointer updates separately as `chore(kit): sync LauncherKit to <version/sha>`.
+- **Clean checkout**: `git clone --recursive` (or `git submodule update --init --recursive`), then `git config --local push.recurseSubmodules check`.
 
 ---
 
@@ -72,22 +80,21 @@ frontend/                              # React 19 + TypeScript + Tailwind v4 + V
                                        # LaunchCommandBar, StageFrost, AppUpdatePanel, ToastStack, CinderellaAvatar
       modals/                          # ModalHost, ModalShell, AccountManagerModal, ServerSettingsModal,
                                        # GlobalSettingsModal, ManageToolsModal, PlaytimeModal
+shared/launcher-kit/                  # Read-only LauncherKit Git submodule (Core, Host.Wpf, ui, scripts)
 src/
   Cinderella.Host/                     # WPF .NET 10 host (net10.0-windows10.0.17763.0, x64)
     Program.cs                         # Update worker fast path, elevation, Local\Cinderella.SingleInstance mutex
-    MainWindow.xaml(.cs)               # Transparent glass shell, ApplyIslandClip, virtual hosts, tray icon
-    TrayMenuWindow.xaml(.cs)           # Native dark WPF tray flyout
-    WebViewGhostWindowGuard.cs         # WinEvent click-through guard for WebView2 158 helper windows
+    MainWindow.xaml(.cs)               # Transparent glass shell, DualIslandWindowHelper, LauncherKit TrayMenuWindow & WebViewGhostWindowGuard
     Bridge/                            # BridgeDispatcher.cs + Handlers/AppWindowBridgeHandler.cs
-  Cinderella.Core/                     # Core library & RPC handlers
+  Cinderella.Core/                     # Core library & RPC handlers (references LauncherKit.Core)
     Models/AppConfig.cs                # Config, DTOs, update DTOs
-    Bridge/                            # BridgeRpcProcessor (accepts raw or string-wrapped JSON), BridgeArgReader, handlers
+    Bridge/                            # Thin wrappers over LauncherKit.Core.Bridge + handlers
     Services/                          # ServerCatalog (cn / bilibili / global), SilverPalaceDiscoveryService, SilverPalaceHandshake,
                                        # SilverPalaceTemplateService, HeSdkKvParser, HeSdkInspector, HeSdkAccountService,
-                                       # BilibiliAccountService (gamecache_17658 SQLite reader + anti-temp-cleanup snapshots),
-                                       # GameProcessService, PlaytimeService, MediaService, WebsiteIconService,
-                                       # ConfigStore, LauncherPaths, LogHelper, WebViewGhostWindowPolicy, WebViewResourcePolicy,
-                                       # AppUpdateService, AppUpdateManifest, AppUpdatePackage, AppUpdateWorker, AppUpdateMaintenance
+                                       # BilibiliAccountService (delegates SQLite & cache safety to LauncherKit.Core.Bilibili),
+                                       # GameProcessService, PlaytimeService, MediaService, WebsiteIconService (wrapper),
+                                       # ConfigStore, LauncherPaths, LogHelper, WebViewGhostWindowPolicy/WebViewResourcePolicy (wrappers),
+                                       # AppUpdateService (wrapper over LauncherKit.Core.Updates; includes LauncherKit.Core.dll)
   Cinderella.Core.Tests/               # xUnit tests (discovery, handshake, HeSDK, Bilibili SDK, bridge/tools, AppUpdateService)
 ```
 
@@ -115,7 +122,7 @@ WebView2 virtual host mappings (`MainWindow.xaml.cs`):
 
 ## 4. Mirror-First Self-Update Architecture
 
-Implemented across `AppUpdateService.cs`, `AppUpdateManifest.cs`, `AppUpdatePackage.cs`, `AppUpdateWorker.cs`, and `AppUpdateMaintenance.cs`:
+Implemented via a thin `AppUpdateService.cs` wrapper over `LauncherKit.Core.Updates.AppUpdateService` (with `LauncherKit.Core.dll` included in `WorkerFiles` and `scripts/package-release.ps1`):
 
 1. **Built-in acceleration mirrors** (default priority, configurable via `UiPreferences.UseUpdateMirror`):
    - `https://gh-proxy.com/` → `https://hk.gh-proxy.org/` → `https://gh-proxy.org/` → `https://ghproxy.net/` → `https://ghfast.top/` → GitHub direct fallback.

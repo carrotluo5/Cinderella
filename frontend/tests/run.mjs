@@ -10,6 +10,16 @@ try {
   await build({
     configFile: false,
     logLevel: 'error',
+    resolve: {
+      alias: {
+        '@launcher-kit/ui': resolve('../shared/launcher-kit/ui/src'),
+        react: resolve('node_modules/react'),
+        'react-dom': resolve('node_modules/react-dom'),
+        'framer-motion': resolve('node_modules/framer-motion'),
+        'lucide-react': resolve('node_modules/lucide-react'),
+      },
+      dedupe: ['react', 'react-dom', 'framer-motion', 'lucide-react'],
+    },
     esbuild: { jsx: 'automatic' },
     build: {
       ssr: true,

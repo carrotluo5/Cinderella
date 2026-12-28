@@ -52,6 +52,8 @@ foreach ($path in @(
     'Cinderella.exe',
     'Cinderella.dll',
     'Cinderella.Core.dll',
+    'LauncherKit.Core.dll',
+    'LauncherKit.Host.Wpf.dll',
     'Cinderella.runtimeconfig.json',
     'Cinderella.deps.json',
     'wwwroot\index.html',
