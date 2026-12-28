@@ -44,7 +44,7 @@ This guide is for maintainers and coding agents. Player-facing installation and 
 - **Test isolation**: Never touch live `D:\SilverPalaceLauncherCN`, `D:\SilverPalaceLauncherGlobal`, or `%LocalAppData%\Cinderella` in unit tests; always use temp directories and `CINDERELLA_CONFIG_DIR`.
 
 ### 1.5 Build Output & Single-Instance Mutex
-- Routine local test builds write to `release\Cinderella.exe` (gitignored). **Never** modify, overwrite, or kill processes running from the user's installed copy at `D:\Software\GameTools\Cinderella`. Never leave `src\Cinderella.Host\bin\` behind.
+- Routine local test builds write to the gitignored same-named repo folder `Cinderella\` (`Cinderella\Cinderella.exe`). **Never** modify, overwrite, or kill processes running from the user's installed copy at `D:\Software\GameTools\Cinderella`. Never leave `src\Cinderella.Host\bin\` behind.
 - Single-instance mutex is `Local\Cinderella.SingleInstance` (matched across `Program.cs`, `AppUpdateWorker.cs`, and `installer\Cinderella.iss`).
 - Release packaging (`scripts/package-release.ps1`) requires self-contained `win-x64` output (`-p:CinderellaReleaseBuild=true`) and excludes runtime folders (`logs`, `config.json`, `playtime.json`, `WebView2`, `CustomMedia`, `CustomToolIcons`, `accounts`, `AccountSnapshots`).
 

@@ -21,7 +21,7 @@
 
 - **系统要求**：Windows 10 22H2+（x64），需安装 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/#download)。
 - **下载**：前往 [Releases](https://github.com/carrotluo5/Cinderella/releases/latest) 下载 `-setup.exe` 安装包（或 `-update.zip` 免安装包）。
-- **本地构建**：`powershell -ExecutionPolicy Bypass -File .\scripts\build.ps1`（产物位于 `release\Cinderella.exe`）。
+- **本地构建**：`powershell -ExecutionPolicy Bypass -File .\scripts\build.ps1`（产物位于仓库内同名目录 `Cinderella\Cinderella.exe`）。
 
 ## 致谢与协议
 

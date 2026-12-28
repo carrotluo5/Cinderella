@@ -4,6 +4,7 @@ obj/
 out/
 release/
 publish/
+/Cinderella/
 .vs/
 *.user
 *.suo
