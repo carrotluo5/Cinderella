@@ -23,6 +23,8 @@ namespace Cinderella.Core.Bridge
         public Func<string, string, Task<string>> PickFileAsync { get; init; } = (_, _) => Task.FromResult<string>(null);
         public Action<bool> ApplyTrayVisibility { get; init; } = _ => { };
         public Action<bool> ApplyLowResourceMode { get; init; } = _ => { };
+        public Action ApplyHideToTrayOnLaunch { get; init; } = () => { };
+        public Action ApplyCloseAfterLaunch { get; init; } = () => { };
 
         public async Task<T> RunPreferenceAsync<T>(Func<T> action)
         {

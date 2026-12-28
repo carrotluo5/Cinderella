@@ -31,7 +31,13 @@ namespace Cinderella.Core.Bridge.Handlers
                 {
                     var serverId = BridgeArgReader.RequireString(args, "serverId");
                     var accountId = BridgeArgReader.GetString(args, "accountId");
-                    return await GameProcessService.LaunchAsync(serverId, accountId).ConfigureAwait(false);
+                    var summary = await GameProcessService.LaunchAsync(serverId, accountId).ConfigureAwait(false);
+                    var prefs = ConfigStore.Load().Preferences;
+                    if (prefs.CloseAfterLaunch)
+                        ctx.ApplyCloseAfterLaunch();
+                    else if (prefs.HideToTrayOnLaunch)
+                        ctx.ApplyHideToTrayOnLaunch();
+                    return summary;
                 }
 
                 case "servers.stop":

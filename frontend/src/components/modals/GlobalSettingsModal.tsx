@@ -1,16 +1,99 @@
 import { useEffect, useState } from 'react';
-import { FolderOpen, RefreshCw, Trash2 } from 'lucide-react';
+import {
+  AccentSwatchGrid,
+  closeActionToPatch,
+  LogsViewer,
+  postLaunchActionToPatch,
+  resolvePostLaunchAction,
+  SettingsActionRow,
+  SettingsGroup,
+  SettingsModalLayout,
+  SettingsSegmented,
+  SettingsToggle,
+  trayVisibilityToPatch,
+  type CloseWindowAction,
+  type PostLaunchAction,
+  type SettingsTabSpec,
+} from '@launcher-kit/ui';
+import {
+  ExternalLink,
+  FolderOpen,
+  Info,
+  Palette,
+  ScrollText,
+  Settings,
+  ShieldAlert,
+} from 'lucide-react';
 import { rpc } from '../../bridge/client';
 import { useLauncherStore, type GlobalSettingsTab } from '../../store/useLauncherStore';
 import { AppUpdatePanel } from '../AppUpdatePanel';
 import { CinderellaAvatar } from '../CinderellaAvatar';
-import { ModalShell } from './ModalShell';
 
-const TABS: { id: GlobalSettingsTab; label: string }[] = [
-  { id: 'general', label: '常规设置' },
-  { id: 'appearance', label: '外观主题' },
-  { id: 'logs', label: '运行日志' },
-  { id: 'about', label: '关于项目' },
+const TABS: SettingsTabSpec<GlobalSettingsTab>[] = [
+  { id: 'general', label: '常规设置', icon: Settings },
+  { id: 'appearance', label: '视觉与外观', icon: Palette },
+  { id: 'logs', label: '运行日志', icon: ScrollText },
+  { id: 'about', label: '关于项目', icon: Info },
+];
+
+const POST_LAUNCH_OPTIONS: ReadonlyArray<{
+  value: PostLaunchAction;
+  label: string;
+  description: string;
+}> = [
+  {
+    value: 'keep',
+    label: '保持窗口',
+    description: '启动游戏后保留启动器窗口，继续计时并支持退出后自动刷新账号快照。',
+  },
+  {
+    value: 'tray',
+    label: '隐藏至托盘',
+    description: '启动游戏后隐藏至系统托盘，游戏退出后自动恢复（自动开启托盘图标）。',
+  },
+  {
+    value: 'close',
+    label: '退出启动器',
+    description: '启动游戏后退出启动器，退出后将停止本地时长统计与自动快照刷新。',
+  },
+];
+
+const CLOSE_OPTIONS: ReadonlyArray<{
+  value: CloseWindowAction;
+  label: string;
+  description: string;
+}> = [
+  {
+    value: 'exit',
+    label: '直接退出',
+    description: '点击关闭按钮时直接退出启动器。',
+  },
+  {
+    value: 'tray',
+    label: '最小化到托盘',
+    description: '点击关闭按钮时隐藏至系统托盘继续驻留（自动开启托盘图标）。',
+  },
+];
+
+const ACCENT_OPTIONS = [
+  {
+    id: 'server' as const,
+    label: '跟随当前区服',
+    description: '官服苍蓝 / B服粉樱 / 国际服香槟金',
+    swatch: 'linear-gradient(135deg,#84BDF7,#FB7299,#E8D5A3)',
+  },
+  {
+    id: 'azure' as const,
+    label: '固定厄什栗苍蓝',
+    description: '#84BDF7 蓝色助手形态色调',
+    swatch: '#84BDF7',
+  },
+  {
+    id: 'champagne' as const,
+    label: '固定白银香槟金',
+    description: '#E8D5A3 维多利亚怀表色调',
+    swatch: '#E8D5A3',
+  },
 ];
 
 export function GlobalSettingsModal() {
@@ -23,166 +106,253 @@ export function GlobalSettingsModal() {
   const pushToast = useLauncherStore((s) => s.pushToast);
 
   const [logsText, setLogsText] = useState('');
+  const showError = (err: unknown) =>
+    pushToast('error', err instanceof Error ? err.message : String(err));
+
+  const fetchLogs = () => {
+    void rpc<{ text: string }>('logs.get', { maxLines: 300 })
+      .then((res) => setLogsText(res.text || '（暂无日志）'))
+      .catch(showError);
+  };
 
   useEffect(() => {
     if (tab !== 'logs') return;
-    void rpc<{ text: string }>('logs.get', { maxLines: 300 })
-      .then((res) => setLogsText(res.text || '（暂无日志）'))
-      .catch(() => {});
+    fetchLogs();
   }, [tab]);
 
   if (!settings) return null;
 
-  const toggle = (key: keyof typeof settings, title: string, desc: string) => (
-    <label className="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3">
-      <div>
-        <div className="text-xs font-semibold text-white">{title}</div>
-        <div className="mt-0.5 text-[11px] text-zinc-400">{desc}</div>
-      </div>
-      <input
-        type="checkbox"
-        checked={Boolean(settings[key])}
-        onChange={(e) => void updateSettings({ [key]: e.target.checked })}
-        className="h-4 w-4 accent-[var(--accent)]"
-      />
-    </label>
+  const postLaunch = resolvePostLaunchAction(
+    Boolean(settings.hideToTrayOnLaunch),
+    Boolean(settings.closeAfterLaunch),
   );
+  const closeAction: CloseWindowAction = settings.closeToTray ? 'tray' : 'exit';
+  const dirBtnClass =
+    'flex items-center gap-1.5 rounded-lg border border-white/12 bg-white/[0.05] px-2.5 py-1.5 text-xs text-zinc-200 transition hover:bg-white/12';
 
   return (
-    <ModalShell
-      title="全局设置"
-      subtitle="Cinderella · 白银之城启动器"
-      widthClass="w-[700px]"
+    <SettingsModalLayout
+      title="设置"
+      widthClass="w-[860px]"
+      tabs={TABS}
+      activeTab={tab}
+      onSelectTab={(next) => openModal('globalSettings', next)}
       onClose={closeModal}
     >
-      <div className="flex flex-col gap-4">
-        <div className="flex gap-1.5 border-b border-white/10 pb-2">
-          {TABS.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => openModal('globalSettings', t.id)}
-              className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition ${
-                tab === t.id ? 'font-bold' : 'text-zinc-400 hover:bg-white/6 hover:text-white'
-              }`}
-              style={tab === t.id ? { backgroundColor: 'var(--accent)', color: 'var(--accent-fg)' } : undefined}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
+      {tab === 'general' && (
+        <div className="flex flex-col gap-3.5">
+          <SettingsGroup title="游戏与账号运行">
+            <SettingsToggle
+              title="游戏退出后自动刷新账号快照"
+              description="若当前客户端活跃账号已绑定到槽位，退出游戏时自动同步最新登录态。"
+              checked={settings.autoRefreshAccountOnExit}
+              onChange={(v) => void updateSettings({ autoRefreshAccountOnExit: v }).catch(showError)}
+            />
+            <SettingsToggle
+              title="游戏运行时低资源模式"
+              description="切出启动器时暂停视频和轮播，最小化后尝试挂起页面。计时继续。"
+              checked={settings.lowResourceMode}
+              onChange={(v) => void updateSettings({ lowResourceMode: v }).catch(showError)}
+            />
+          </SettingsGroup>
 
-        {tab === 'general' && (
-          <div className="flex flex-col gap-2.5">
-            {toggle('autoRefreshAccountOnExit', '游戏退出后自动刷新账号快照', '若当前客户端活跃账号已绑定到槽位，退出游戏时自动同步最新登录态')}
-            {toggle('lowResourceMode', '游戏运行时低资源模式', '最小化且游戏运行中挂起 WebView2 渲染并暂停背景视频与轮播')}
-            {toggle('showTrayIcon', '显示系统托盘图标', '支持从托盘快捷唤起主窗口或打开设置')}
-            {toggle('closeToTray', '点击关闭按钮时最小化到托盘', '仅在托盘图标可见时生效')}
-            {toggle('requireAdminOnStartup', '启动时自动请求管理员权限', '如遇游戏进程提权导致无法读取或结束进程可开启')}
-          </div>
-        )}
+          <SettingsGroup title="窗口、托盘与权限">
+            <SettingsSegmented
+              title="启动游戏后"
+              value={postLaunch}
+              options={POST_LAUNCH_OPTIONS}
+              onChange={(action) => void updateSettings(postLaunchActionToPatch(action)).catch(showError)}
+            />
+            <SettingsSegmented
+              title="点击关闭按钮"
+              value={closeAction}
+              options={CLOSE_OPTIONS}
+              onChange={(action) => {
+                const patch = closeActionToPatch(action);
+                void updateSettings({
+                  closeToTray: patch.minimizeToTray,
+                  ...(patch.showTrayIcon !== undefined ? { showTrayIcon: patch.showTrayIcon } : {}),
+                }).catch(showError);
+              }}
+            />
+            <SettingsToggle
+              title="显示系统托盘图标"
+              description="关闭托盘图标时，将同步取消最小化到托盘与启动后隐藏至托盘。"
+              checked={settings.showTrayIcon}
+              onChange={(v) => {
+                const patch = trayVisibilityToPatch(v);
+                void updateSettings({
+                  showTrayIcon: patch.showTrayIcon,
+                  ...(patch.minimizeToTray !== undefined ? { closeToTray: patch.minimizeToTray } : {}),
+                  ...(patch.hideToTrayOnLaunch !== undefined
+                    ? { hideToTrayOnLaunch: patch.hideToTrayOnLaunch }
+                    : {}),
+                }).catch(showError);
+              }}
+            />
+            <SettingsToggle
+              title="启动时请求管理员权限 (UAC)"
+              checked={settings.requireAdminOnStartup}
+              onChange={(v) => void updateSettings({ requireAdminOnStartup: v }).catch(showError)}
+              badge={appInfo?.isElevated ? '已提权 · 重启生效' : '重启生效'}
+              badgeTone={appInfo?.isElevated ? 'success' : 'neutral'}
+              description="如遇游戏进程提权导致无法读取或结束进程可开启。"
+              action={
+                !appInfo?.isElevated ? (
+                  <button
+                    type="button"
+                    onClick={() => void rpc('window.relaunchAsAdmin').catch(showError)}
+                    className="flex items-center gap-1 whitespace-nowrap rounded-lg border border-amber-400/30 bg-amber-400/12 px-2.5 py-1 text-[11px] font-medium text-amber-200 transition hover:bg-amber-400/22"
+                  >
+                    <ShieldAlert className="h-3 w-3" />
+                    <span>以管理员重启</span>
+                  </button>
+                ) : undefined
+              }
+            />
+          </SettingsGroup>
 
-        {tab === 'appearance' && (
-          <div className="grid grid-cols-3 gap-3 text-xs">
-            {([
-              ['server', '跟随当前区服', '官服苍蓝 / B服粉樱 / 国际服香槟金'],
-              ['azure', '固定厄什栗苍蓝', '#84BDF7 蓝色助手形态色调'],
-              ['champagne', '固定白银香槟金', '#E8D5A3 维多利亚怀表色调'],
-            ] as const).map(([mode, title, desc]) => {
-              const active = settings.accentMode === mode;
-              return (
+          <SettingsGroup title="本地数据与目录">
+            <SettingsActionRow
+              title="配置与快照目录"
+              description={appInfo?.configDir || '%LocalAppData%\\Cinderella'}
+              monospace
+              actions={
                 <button
-                  key={mode}
                   type="button"
-                  onClick={() => void updateSettings({ accentMode: mode })}
-                  className={`rounded-xl border p-3.5 text-left transition ${
-                    active ? 'border-[var(--accent)] bg-white/10' : 'border-white/10 bg-black/25 hover:bg-white/6'
-                  }`}
+                  onClick={() => void rpc('app.openDataFolder').catch(showError)}
+                  className={dirBtnClass}
                 >
-                  <div className="font-semibold text-white">{title}</div>
-                  <div className="mt-1 text-[11px] text-zinc-400">{desc}</div>
+                  <FolderOpen className="h-3.5 w-3.5" />
+                  <span>打开目录</span>
                 </button>
-              );
-            })}
-          </div>
-        )}
+              }
+            />
+          </SettingsGroup>
+        </div>
+      )}
 
-        {tab === 'logs' && (
-          <div className="flex flex-col gap-2.5">
-            <div className="flex items-center justify-end gap-2 text-xs">
+      {tab === 'appearance' && (
+        <div className="flex flex-col gap-3.5">
+          <AccentSwatchGrid
+            value={settings.accentMode}
+            options={ACCENT_OPTIONS}
+            onChange={(mode) => void updateSettings({ accentMode: mode }).catch(showError)}
+          />
+        </div>
+      )}
+
+      {tab === 'logs' && (
+        <LogsViewer
+          logsDir={appInfo?.logsDir}
+          logsText={logsText}
+          emptyText="（暂无日志）"
+          onRefresh={fetchLogs}
+          onCopy={() => {
+            void navigator.clipboard.writeText(logsText)
+              .then(() => pushToast('success', '日志已复制到剪贴板。'))
+              .catch(showError);
+          }}
+          onClear={() => {
+            void rpc('logs.clear')
+              .then(() => setLogsText('（暂无日志）'))
+              .then(() => pushToast('info', '已清空运行日志。'))
+              .catch(showError);
+          }}
+          onOpenDir={() => void rpc('logs.openFolder').catch(showError)}
+        />
+      )}
+
+      {tab === 'about' && (
+        <div className="flex flex-col gap-3.5 text-xs leading-relaxed text-zinc-300">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3.5">
+            <div className="flex min-w-0 items-center gap-3">
+              <CinderellaAvatar className="h-11 w-11 shrink-0" />
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-base font-bold text-white">Cinderella</span>
+                  <span className="rounded-md bg-white/8 px-2 py-0.5 font-mono-tech text-[11px] text-zinc-200">
+                    v{appInfo?.version ?? __CINDERELLA_VERSION__}
+                  </span>
+                  <span className="rounded-md bg-white/8 px-2 py-0.5 font-mono-tech text-[11px] text-zinc-400">
+                    Apache-2.0
+                  </span>
+                </div>
+                <p className="mt-0.5 truncate text-[11px] text-zinc-400">
+                  《白银之城》三服管理与多账号快照切换启动器（快照受 DPAPI 保护）
+                </p>
+              </div>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-2">
               <button
                 type="button"
-                onClick={() => void rpc<{ text: string }>('logs.get', { maxLines: 300 }).then((r) => setLogsText(r.text || '（暂无日志）'))}
-                className="flex items-center gap-1 rounded-lg border border-white/12 px-2.5 py-1.5 text-zinc-300 hover:bg-white/10"
+                onClick={() =>
+                  void rpc('app.openExternal', {
+                    url: 'https://github.com/carrotluo5/Cinderella',
+                  }).catch(showError)
+                }
+                className="flex items-center gap-1 rounded-lg border border-white/12 bg-white/[0.05] px-2.5 py-1.5 text-xs text-zinc-200 transition hover:bg-white/12"
               >
-                <RefreshCw className="h-3.5 w-3.5" />
-                <span>刷新</span>
+                <ExternalLink className="h-3.5 w-3.5" />
+                <span>GitHub</span>
               </button>
               <button
                 type="button"
-                onClick={() => void rpc('logs.clear').then(() => setLogsText('（暂无日志）')).then(() => pushToast('info', '已清空运行日志。'))}
-                className="flex items-center gap-1 rounded-lg border border-white/12 px-2.5 py-1.5 text-zinc-300 hover:bg-white/10"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                <span>清空</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => void rpc('logs.openFolder')}
-                className="flex items-center gap-1 rounded-lg border border-white/12 px-2.5 py-1.5 text-zinc-300 hover:bg-white/10"
+                onClick={() => void rpc('app.openDataFolder').catch(showError)}
+                className="flex items-center gap-1 rounded-lg border border-white/12 bg-white/[0.05] px-2.5 py-1.5 text-xs text-zinc-200 transition hover:bg-white/12"
               >
                 <FolderOpen className="h-3.5 w-3.5" />
-                <span>打开日志目录</span>
+                <span>数据目录</span>
               </button>
             </div>
-            <pre className="font-mono-tech max-h-[300px] overflow-auto rounded-xl border border-white/10 bg-black/50 p-3 text-[11px] leading-relaxed text-zinc-300">
-              {logsText}
-            </pre>
           </div>
-        )}
 
-        {tab === 'about' && (
-          <div className="flex flex-col items-center gap-3 py-3 text-center">
-            <CinderellaAvatar className="h-[76px] w-[76px]" />
-            <div className="text-lg font-bold text-white">Cinderella · 白银之城启动器</div>
-            <div className="font-mono-tech text-xs text-zinc-400">
-              版本 v{appInfo?.version ?? __CINDERELLA_VERSION__}
-            </div>
-            <p className="max-w-lg text-xs leading-relaxed text-zinc-400">
-              面向《白银之城》（Silver Palace）PC 端的三服统一管理（国服官服 / B服 / 国际服）与多账号快照切换工具。本项目基于开源项目{' '}
+          <AppUpdatePanel />
+
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.025] px-4 py-3">
+            <div className="font-semibold text-white">致谢</div>
+            <div className="flex flex-wrap gap-4">
               <button
                 type="button"
-                className="underline decoration-white/30 underline-offset-2 transition hover:text-white"
-                onClick={() => void rpc('app.openExternal', { url: 'https://github.com/carrotluo5/TalosLauncher' })}
+                onClick={() =>
+                  void rpc('app.openExternal', {
+                    url: 'https://github.com/carrotluo5/TalosLauncher',
+                  }).catch(showError)
+                }
+                className="flex items-center gap-1 text-sky-300 hover:underline"
               >
-                TalosLauncher
-              </button>{' '}
-              改造开发，保留 Apache-2.0 协议与完整致谢；所有账号快照受本机 Windows DPAPI 保护。
-            </p>
-            <div className="mt-1 flex items-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => void rpc('app.openExternal', { url: 'https://github.com/carrotluo5/Cinderella' })}
-                className="rounded-xl px-4 py-2 text-xs font-semibold transition hover:brightness-105"
-                style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-fg)' }}
-              >
-                打开 GitHub 仓库
+                <span>TalosLauncher</span>
+                <ExternalLink className="h-3 w-3" />
               </button>
               <button
                 type="button"
-                onClick={() => void rpc('app.openDataFolder')}
-                className="flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/8 px-4 py-2 text-xs text-white hover:bg-white/15"
+                onClick={() =>
+                  void rpc('app.openExternal', {
+                    url: 'https://github.com/lTinchl/Xel-Launcher',
+                  }).catch(showError)
+                }
+                className="flex items-center gap-1 text-sky-300 hover:underline"
               >
-                <FolderOpen className="h-3.5 w-3.5" />
-                <span>打开启动器数据目录</span>
+                <span>Xel-Launcher</span>
+                <ExternalLink className="h-3 w-3" />
               </button>
-            </div>
-            <div className="mt-2 w-full">
-              <AppUpdatePanel />
+              <button
+                type="button"
+                onClick={() =>
+                  void rpc('app.openExternal', {
+                    url: 'https://github.com/carrotluo5/LauncherKit',
+                  }).catch(showError)
+                }
+                className="flex items-center gap-1 text-sky-300 hover:underline"
+              >
+                <span>LauncherKit</span>
+                <ExternalLink className="h-3 w-3" />
+              </button>
             </div>
           </div>
-        )}
-      </div>
-    </ModalShell>
+        </div>
+      )}
+    </SettingsModalLayout>
   );
 }

@@ -272,6 +272,8 @@ namespace Cinderella.Core.Bridge.Handlers
                         var accent = BridgeArgReader.GetString(args, "accentMode");
                         var closeToTray = BridgeArgReader.GetBool(args, "closeToTray");
                         var showTray = BridgeArgReader.GetBool(args, "showTrayIcon");
+                        var hideToTrayOnLaunch = BridgeArgReader.GetBool(args, "hideToTrayOnLaunch");
+                        var closeAfterLaunch = BridgeArgReader.GetBool(args, "closeAfterLaunch");
                         var lowResource = BridgeArgReader.GetBool(args, "lowResourceMode");
                         var requireAdmin = BridgeArgReader.GetBool(args, "requireAdminOnStartup");
                         var autoRefresh = BridgeArgReader.GetBool(args, "autoRefreshAccountOnExit");
@@ -283,15 +285,42 @@ namespace Cinderella.Core.Bridge.Handlers
                             if (!string.IsNullOrWhiteSpace(selected) && ServerCatalog.Find(selected) != null)
                                 p.SelectedServerId = selected.ToLowerInvariant();
                             if (accent is "server" or "azure" or "champagne") p.AccentMode = accent;
-                            if (closeToTray.HasValue) p.CloseToTray = closeToTray.Value;
-                            if (showTray.HasValue) p.ShowTrayIcon = showTray.Value;
+                            if (closeAfterLaunch.HasValue)
+                            {
+                                p.CloseAfterLaunch = closeAfterLaunch.Value;
+                                if (closeAfterLaunch.Value) p.HideToTrayOnLaunch = false;
+                            }
+                            if (hideToTrayOnLaunch.HasValue)
+                            {
+                                p.HideToTrayOnLaunch = hideToTrayOnLaunch.Value;
+                                if (hideToTrayOnLaunch.Value)
+                                {
+                                    p.CloseAfterLaunch = false;
+                                    p.ShowTrayIcon = true;
+                                }
+                            }
+                            if (closeToTray.HasValue)
+                            {
+                                p.CloseToTray = closeToTray.Value;
+                                if (closeToTray.Value) p.ShowTrayIcon = true;
+                            }
+                            if (showTray.HasValue)
+                            {
+                                p.ShowTrayIcon = showTray.Value;
+                                if (!showTray.Value)
+                                {
+                                    p.CloseToTray = false;
+                                    p.HideToTrayOnLaunch = false;
+                                }
+                            }
                             if (lowResource.HasValue) p.LowResourceMode = lowResource.Value;
                             if (requireAdmin.HasValue) p.RequireAdminOnStartup = requireAdmin.Value;
                             if (autoRefresh.HasValue) p.AutoRefreshAccountOnExit = autoRefresh.Value;
                             if (useUpdateMirror.HasValue) p.UseUpdateMirror = useUpdateMirror.Value;
                         });
 
-                        if (showTray.HasValue) ctx.ApplyTrayVisibility(showTray.Value);
+                        if (showTray.HasValue || closeToTray.HasValue || hideToTrayOnLaunch.HasValue)
+                            ctx.ApplyTrayVisibility(cfg.Preferences.ShowTrayIcon);
                         if (lowResource.HasValue) ctx.ApplyLowResourceMode(lowResource.Value);
                         return cfg.Preferences;
                     }).ConfigureAwait(false);

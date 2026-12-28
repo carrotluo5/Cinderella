@@ -1,17 +1,12 @@
 import { useEffect, useState } from 'react';
+import { AccountAddBar, AccountSlotRow, type AccountSlotBadge } from '@launcher-kit/ui';
 import {
   AlertTriangle,
-  Check,
-  Edit3,
   Eraser,
   FolderOpen,
-  Plus,
   RefreshCw,
   Save,
   ShieldCheck,
-  Star,
-  Trash2,
-  Upload,
   UserCheck,
 } from 'lucide-react';
 import { rpc } from '../../bridge/client';
@@ -273,27 +268,14 @@ export function AccountManagerModal() {
         </section>
 
         {/* Add Account Slot Bar */}
-        <div className="flex items-center gap-2.5">
-          <input
-            type="text"
-            value={newRemark}
-            onChange={(e) => setNewRemark(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') handleAdd();
-            }}
-            placeholder="输入新槽位备注（如：官服主号 / B站小号）..."
-            className="flex-1 rounded-xl border border-white/15 bg-black/40 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 outline-none transition focus:border-white/40"
-          />
-          <button
-            type="button"
-            disabled={busy || !newRemark.trim()}
-            onClick={handleAdd}
-            className="flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/8 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-white/15 disabled:opacity-40"
-          >
-            <Plus className="h-4 w-4" />
-            <span>添加空槽位</span>
-          </button>
-        </div>
+        <AccountAddBar
+          value={newRemark}
+          onChange={setNewRemark}
+          onSubmit={handleAdd}
+          disabled={busy}
+          placeholder="输入新槽位备注（如：官服主号 / B站小号）..."
+          buttonLabel="添加空槽位"
+        />
 
         {/* Account Slots List */}
         <div className="flex flex-col gap-2">
@@ -303,185 +285,90 @@ export function AccountManagerModal() {
             </div>
           ) : (
             accState.accounts.map((acc) => {
-              const isEditing = editingId === acc.id;
-              const isConfirmDel = confirmDeleteId === acc.id;
+              const badges: AccountSlotBadge[] = [];
+              if (acc.isDefault) badges.push({ label: '默认', tone: 'accent' });
+              if (acc.isActiveNow) badges.push({ label: '当前客户端', tone: 'success' });
+              badges.push({
+                label: acc.hasSnapshot ? '已存快照' : '空槽位',
+                tone: acc.hasSnapshot ? 'info' : 'neutral',
+              });
+
+              const subtitle = [
+                acc.nickname || '未记录昵称',
+                acc.channelName ? formatChannelName(acc.channelName) : '',
+                acc.gameServerId ? `服${acc.gameServerId}` : '',
+                acc.sdkUidHash ? formatShortHash(acc.sdkUidHash) : '',
+                acc.lastCapturedAt ? `备份于 ${acc.lastCapturedAt}` : '',
+              ]
+                .filter(Boolean)
+                .join(' · ');
+
               return (
-                <div
+                <AccountSlotRow
                   key={acc.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3"
-                >
-                  <div className="flex min-w-0 flex-1 items-center gap-3">
-                    <input
-                      type="checkbox"
-                      checked={acc.enabled}
-                      onChange={(e) =>
-                        void runAction(() =>
-                          rpc('accounts.setEnabled', {
-                            serverId: server.serverId,
-                            accountId: acc.id,
-                            enabled: e.target.checked,
-                          }),
-                        )
-                      }
-                      title="启用后可在启动栏下拉框中选择"
-                      className="h-4 w-4 accent-[var(--accent)]"
-                    />
-
-                    {isEditing ? (
-                      <div className="flex items-center gap-1.5">
-                        <input
-                          type="text"
-                          value={editingText}
-                          onChange={(e) => setEditingText(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') handleRenameSubmit(acc.id);
-                            else if (e.key === 'Escape') {
-                              e.preventDefault();
-                              e.stopPropagation();
-                              setEditingId(null);
-                            }
-                          }}
-                          autoFocus
-                          className="rounded border border-white/25 bg-black/50 px-2.5 py-1 text-sm text-white outline-none"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => handleRenameSubmit(acc.id)}
-                          className="rounded bg-emerald-500/20 p-1.5 text-emerald-300 hover:bg-emerald-500/30"
-                        >
-                          <Check className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="truncate text-sm font-medium text-white">{acc.remark}</span>
-                          {acc.isDefault && (
-                            <span
-                              className="rounded px-1.5 py-0.5 text-[10px] font-semibold"
-                              style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-fg)' }}
-                            >
-                              默认
-                            </span>
-                          )}
-                          {acc.isActiveNow && (
-                            <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] text-emerald-300">
-                              当前客户端
-                            </span>
-                          )}
-                          <span
-                            className={`rounded px-1.5 py-0.5 text-[10px] ${
-                              acc.hasSnapshot ? 'bg-sky-500/15 text-sky-200' : 'bg-zinc-700/50 text-zinc-400'
-                            }`}
-                          >
-                            {acc.hasSnapshot ? '已存快照' : '空槽位'}
-                          </span>
-                        </div>
-                        <div className="font-mono-tech mt-0.5 text-[11px] text-zinc-400">
-                          {acc.nickname || '未记录昵称'}
-                          {acc.channelName ? ` · ${formatChannelName(acc.channelName)}` : ''}
-                          {acc.gameServerId ? ` · 服${acc.gameServerId}` : ''}
-                          {acc.sdkUidHash ? ` · ${formatShortHash(acc.sdkUidHash)}` : ''}
-                          {acc.lastCapturedAt ? ` · 备份于 ${acc.lastCapturedAt}` : ''}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    <button
-                      type="button"
-                      disabled={busy || !activeDet}
-                      onClick={() =>
-                        void runAction(
-                          () => rpc('accounts.backup', { serverId: server.serverId, accountId: acc.id }),
-                          `已将当前登录态保存至「${acc.remark}」。`,
-                        )
-                      }
-                      className="flex items-center gap-1 rounded-lg border border-white/12 bg-white/[0.05] px-2.5 py-1.5 text-xs text-zinc-200 transition hover:bg-white/12 disabled:opacity-40"
-                    >
-                      <Save className="h-3.5 w-3.5" />
-                      <span>覆盖保存</span>
-                    </button>
-
-                    {acc.hasSnapshot && (
-                      <button
-                        type="button"
-                        disabled={busy || Boolean(accState.isGameRunning)}
-                        onClick={() =>
-                          void runAction(
-                            () => rpc('accounts.apply', { serverId: server.serverId, accountId: acc.id, setAsDefault: true }),
-                            `已切换至「${acc.remark}」并设为默认账号。`,
-                          )
-                        }
-                        className="flex items-center gap-1 rounded-lg border border-white/12 bg-white/[0.05] px-2.5 py-1.5 text-xs text-zinc-200 transition hover:bg-white/12 disabled:opacity-40"
-                      >
-                        <Upload className="h-3.5 w-3.5" />
-                        <span>立即应用</span>
-                      </button>
-                    )}
-
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() =>
-                        void runAction(() =>
-                          rpc('accounts.setDefault', { serverId: server.serverId, accountId: acc.id }),
-                        )
-                      }
-                      title="设为默认启动账号"
-                      className="rounded-lg border border-white/12 bg-white/[0.05] p-1.5 text-zinc-300 hover:bg-white/12"
-                    >
-                      <Star className={`h-3.5 w-3.5 ${acc.isDefault ? 'fill-current text-amber-300' : ''}`} />
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditingId(acc.id);
-                        setEditingText(acc.remark);
-                      }}
-                      title="重命名"
-                      className="rounded-lg border border-white/12 bg-white/[0.05] p-1.5 text-zinc-300 hover:bg-white/12"
-                    >
-                      <Edit3 className="h-3.5 w-3.5" />
-                    </button>
-
-                    {isConfirmDel ? (
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setConfirmDeleteId(null);
-                            void runAction(
-                              () => rpc('accounts.delete', { serverId: server.serverId, accountId: acc.id }),
-                              `已删除槽位「${acc.remark}」。`,
-                            );
-                          }}
-                          className="rounded bg-red-500/30 px-2 py-1 text-[11px] text-red-200 hover:bg-red-500/45"
-                        >
-                          确定
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setConfirmDeleteId(null)}
-                          className="rounded bg-white/10 px-2 py-1 text-[11px] text-zinc-300"
-                        >
-                          取消
-                        </button>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setConfirmDeleteId(acc.id)}
-                        title="删除槽位"
-                        className="rounded-lg border border-white/12 bg-white/[0.05] p-1.5 text-zinc-400 hover:bg-red-500/20 hover:text-red-300"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    )}
-                  </div>
-                </div>
+                  remark={acc.remark}
+                  subtitle={subtitle}
+                  enabled={acc.enabled}
+                  enabledTitle="启用后可在启动栏下拉框中选择"
+                  onToggleEnabled={(checked) =>
+                    void runAction(() =>
+                      rpc('accounts.setEnabled', {
+                        serverId: server.serverId,
+                        accountId: acc.id,
+                        enabled: checked,
+                      }),
+                    )
+                  }
+                  badges={badges}
+                  isDefault={acc.isDefault}
+                  isEditing={editingId === acc.id}
+                  editingText={editingText}
+                  onEditingTextChange={setEditingText}
+                  onStartEdit={() => {
+                    setEditingId(acc.id);
+                    setEditingText(acc.remark);
+                  }}
+                  onSubmitEdit={() => handleRenameSubmit(acc.id)}
+                  onCancelEdit={() => setEditingId(null)}
+                  backupLabel="覆盖保存"
+                  backupDisabled={busy || !activeDet}
+                  onBackup={() =>
+                    void runAction(
+                      () => rpc('accounts.backup', { serverId: server.serverId, accountId: acc.id }),
+                      `已将当前登录态保存至「${acc.remark}」。`,
+                    )
+                  }
+                  hasSnapshot={acc.hasSnapshot}
+                  applyLabel="立即应用"
+                  applyDisabled={busy || Boolean(accState.isGameRunning)}
+                  onApply={() =>
+                    void runAction(
+                      () =>
+                        rpc('accounts.apply', {
+                          serverId: server.serverId,
+                          accountId: acc.id,
+                          setAsDefault: true,
+                        }),
+                      `已切换至「${acc.remark}」并设为默认账号。`,
+                    )
+                  }
+                  defaultDisabled={busy}
+                  onSetDefault={() =>
+                    void runAction(() =>
+                      rpc('accounts.setDefault', { serverId: server.serverId, accountId: acc.id }),
+                    )
+                  }
+                  isConfirmDelete={confirmDeleteId === acc.id}
+                  onRequestDelete={() => setConfirmDeleteId(acc.id)}
+                  onCancelDelete={() => setConfirmDeleteId(null)}
+                  onConfirmDelete={() => {
+                    setConfirmDeleteId(null);
+                    void runAction(
+                      () => rpc('accounts.delete', { serverId: server.serverId, accountId: acc.id }),
+                      `已删除槽位「${acc.remark}」。`,
+                    );
+                  }}
+                />
               );
             })
           )}

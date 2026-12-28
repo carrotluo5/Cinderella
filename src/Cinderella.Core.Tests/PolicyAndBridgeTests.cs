@@ -245,5 +245,63 @@ namespace Cinderella.Core.Tests
             Assert.True(delRes.Ok);
             Assert.False(File.Exists(imported.IconPath));
         }
+
+        [Fact]
+        public async Task SettingsUpdateEnforcesPostLaunchAndTrayDependencyInvariants()
+        {
+            var trayChanges = new System.Collections.Generic.List<bool>();
+            var ctx = new BridgeExecutionContext { ApplyTrayVisibility = trayChanges.Add };
+            var proc = new BridgeRpcProcessor(ctx, new IBridgeMethodHandler[] { new ToolsSettingsBridgeHandler() });
+
+            var toTray = await proc.ProcessJsonAsync(JsonSerializer.Serialize(new
+            {
+                id = "s1",
+                method = "settings.update",
+                @params = new { hideToTrayOnLaunch = true, closeAfterLaunch = false, showTrayIcon = true }
+            }));
+            Assert.True(toTray.Ok);
+            var p1 = ConfigStore.Load().Preferences;
+            Assert.True(p1.HideToTrayOnLaunch);
+            Assert.False(p1.CloseAfterLaunch);
+            Assert.True(p1.ShowTrayIcon);
+
+            var toClose = await proc.ProcessJsonAsync(JsonSerializer.Serialize(new
+            {
+                id = "s2",
+                method = "settings.update",
+                @params = new { closeAfterLaunch = true }
+            }));
+            Assert.True(toClose.Ok);
+            var p2 = ConfigStore.Load().Preferences;
+            Assert.True(p2.CloseAfterLaunch);
+            Assert.False(p2.HideToTrayOnLaunch);
+
+            var enableTrayAndCloseToTray = await proc.ProcessJsonAsync(JsonSerializer.Serialize(new
+            {
+                id = "s3",
+                method = "settings.update",
+                @params = new { hideToTrayOnLaunch = true, closeToTray = true }
+            }));
+            Assert.True(enableTrayAndCloseToTray.Ok);
+
+            var disableTray = await proc.ProcessJsonAsync(JsonSerializer.Serialize(new
+            {
+                id = "s4",
+                method = "settings.update",
+                @params = new { showTrayIcon = false }
+            }));
+            Assert.True(disableTray.Ok);
+            var p4 = ConfigStore.Load().Preferences;
+            Assert.False(p4.ShowTrayIcon);
+            Assert.False(p4.CloseToTray);
+            Assert.False(p4.HideToTrayOnLaunch);
+            Assert.Contains(false, trayChanges);
+
+            // Verify WeekPlaytimeHours is surfaced on ServerSummaryDto.
+            PlaytimeService.AddSeconds("cn", 7200, DateTime.Now);
+            var summary = GameProcessService.BuildServerSummary("cn");
+            Assert.True(summary.WeekPlaytimeHours >= 2.0);
+            Assert.True(summary.TotalPlaytimeHours >= 2.0);
+        }
     }
 }

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { SettingsToggle } from '@launcher-kit/ui';
 import { FolderSearch, Image, RefreshCw, Trash2 } from 'lucide-react';
 import { rpc } from '../../bridge/client';
 import type { ServerSummary } from '../../bridge/types';
@@ -186,18 +187,14 @@ export function ServerSettingsModal() {
             </div>
           </div>
 
-          <label className="flex cursor-pointer items-center justify-between rounded-xl border border-white/10 bg-white/[0.03] p-3.5">
-            <div>
-              <div className="font-semibold text-white">启动前自动应用账号</div>
-              <div className="mt-0.5 text-[11px] text-zinc-400">关闭后仅手动管理快照</div>
-            </div>
-            <input
-              type="checkbox"
+          <div className="overflow-hidden rounded-xl border border-white/10 bg-white/[0.03]">
+            <SettingsToggle
+              title="启动前自动应用账号"
+              description="关闭后仅手动管理快照"
               checked={server.accountSwitchEnabled}
-              onChange={(e) => void saveField({ accountSwitchEnabled: e.target.checked })}
-              className="h-4 w-4 accent-[var(--accent)]"
+              onChange={(checked) => void saveField({ accountSwitchEnabled: checked })}
             />
-          </label>
+          </div>
         </section>
 
         {/* Launch args & DeviceUDID */}

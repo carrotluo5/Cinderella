@@ -119,6 +119,32 @@ namespace Cinderella.Host
             return new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
         }
 
+        internal static void RelaunchAsAdministrator()
+        {
+            if (IsRunningAsAdministrator()) return;
+            try
+            {
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = Environment.ProcessPath!,
+                    Arguments = "--elevate",
+                    UseShellExecute = true,
+                    Verb = "runas"
+                });
+            }
+            catch (System.ComponentModel.Win32Exception)
+            {
+                return;
+            }
+
+            var mutex = Interlocked.Exchange(ref _singleInstanceMutex, null);
+            if (mutex != null)
+            {
+                try { mutex.Dispose(); } catch { }
+            }
+            Application.Current?.Shutdown();
+        }
+
         private static Mutex TryCreateSingleInstance(bool waitForPrevious)
         {
             var attempts = waitForPrevious ? 20 : 1;

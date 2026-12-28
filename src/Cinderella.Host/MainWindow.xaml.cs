@@ -25,6 +25,7 @@ namespace Cinderella.Host
         private TrayMenuWindow _trayMenu;
         private bool _forceClosing;
         private bool _isHiddenToTray;
+        private bool _restoreFromTrayOnGameExit;
         private bool _lowResourceMode;
         private bool? _overlayActive;
 
@@ -193,8 +194,31 @@ namespace Cinderella.Host
             UpdateWebViewActivity();
         }
 
+        public void HideToTrayForGameLaunch()
+        {
+            Dispatcher.BeginInvoke(() =>
+            {
+                if (_trayIcon != null && !_trayIcon.Visible) _trayIcon.Visible = true;
+                _restoreFromTrayOnGameExit = true;
+                HideToTray();
+            });
+        }
+
+        public void NotifyGameExited()
+        {
+            Dispatcher.BeginInvoke(() =>
+            {
+                if (_restoreFromTrayOnGameExit && _isHiddenToTray)
+                {
+                    _restoreFromTrayOnGameExit = false;
+                    RestoreFromTray();
+                }
+            });
+        }
+
         public void RestoreFromTray()
         {
+            _restoreFromTrayOnGameExit = false;
             _isHiddenToTray = false;
             Show();
             if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;

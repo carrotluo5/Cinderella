@@ -243,6 +243,7 @@ namespace Cinderella.Core.Services
                 CanStop = canStop,
                 ProcessId = pid,
                 TotalPlaytimeHours = Math.Round(pt.TotalSeconds / 3600.0, 1),
+                WeekPlaytimeHours = Math.Round(pt.WeekSeconds / 3600.0, 1),
                 TodayPlaytimeHours = Math.Round(pt.TodaySeconds / 3600.0, 1)
             };
         }

@@ -32,6 +32,7 @@ const previewServers: ServerSummary[] = [
     canStop: false,
     processId: 0,
     totalPlaytimeHours: 14.5,
+    weekPlaytimeHours: 3.3,
     todayPlaytimeHours: 1.2,
   },
   {
@@ -64,6 +65,7 @@ const previewServers: ServerSummary[] = [
     canStop: false,
     processId: 0,
     totalPlaytimeHours: 0.6,
+    weekPlaytimeHours: 0.6,
     todayPlaytimeHours: 0.6,
   },
   {
@@ -96,6 +98,7 @@ const previewServers: ServerSummary[] = [
     canStop: false,
     processId: 0,
     totalPlaytimeHours: 0,
+    weekPlaytimeHours: 0,
     todayPlaytimeHours: 0,
   },
 ];
@@ -105,6 +108,8 @@ let previewSettings: UiPreferences = {
   accentMode: 'server',
   closeToTray: false,
   showTrayIcon: true,
+  hideToTrayOnLaunch: false,
+  closeAfterLaunch: false,
   lowResourceMode: false,
   requireAdminOnStartup: false,
   autoRefreshAccountOnExit: true,
@@ -128,6 +133,7 @@ export async function handlePreviewRpc(method: string, params?: Record<string, u
       version: __CINDERELLA_VERSION__,
       isElevated: false,
       configDir: '%LocalAppData%\\Cinderella',
+      logsDir: '%LocalAppData%\\Cinderella\\logs',
     };
     return info;
   }
@@ -365,6 +371,7 @@ export async function handlePreviewRpc(method: string, params?: Record<string, u
     };
     return stats;
   }
+  if (method === 'window.relaunchAsAdmin') return { ok: true };
   if (method === 'logs.get') return { text: '[INFO] Cinderella browser preview mode.', revision: 1 };
   return { ok: true };
 }

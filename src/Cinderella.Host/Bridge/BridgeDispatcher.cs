@@ -52,7 +52,9 @@ namespace Cinderella.Host.Bridge
                 PickFolderAsync = PickFolderOnUiThreadAsync,
                 PickFileAsync = PickFileOnUiThreadAsync,
                 ApplyTrayVisibility = _window.ApplyTrayVisibility,
-                ApplyLowResourceMode = _window.ApplyLowResourceMode
+                ApplyLowResourceMode = _window.ApplyLowResourceMode,
+                ApplyHideToTrayOnLaunch = _window.HideToTrayForGameLaunch,
+                ApplyCloseAfterLaunch = () => _window.Dispatcher.BeginInvoke(_window.ForceQuit)
             };
 
             _processor = new BridgeRpcProcessor(_context, new IBridgeMethodHandler[]
@@ -120,6 +122,7 @@ namespace Cinderella.Host.Bridge
         {
             Emit("server.statusChanged", new { serverId, isRunning });
             _window.NotifyGameActivityChanged();
+            if (!isRunning) _window.NotifyGameExited();
         }
 
         private void OnAccountsChanged(string serverId) => Emit("accounts.changed", new { serverId });

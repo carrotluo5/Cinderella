@@ -47,6 +47,7 @@ namespace Cinderella.Host.Bridge.Handlers
                         version = _version,
                         isElevated = ctx.IsElevated,
                         configDir = LauncherPaths.ConfigDir,
+                        logsDir = LauncherPaths.LogsDir,
                         repository = _repository,
                         repositoryUrl = $"https://github.com/{_repository}"
                     };
@@ -101,6 +102,10 @@ namespace Cinderella.Host.Bridge.Handlers
 
                 case "window.setOverlayMode":
                     _window.SetOverlayMode(BridgeArgReader.GetBool(args, "active") ?? false);
+                    return new { ok = true };
+
+                case "window.relaunchAsAdmin":
+                    await _window.Dispatcher.InvokeAsync(Program.RelaunchAsAdministrator);
                     return new { ok = true };
 
                 default:

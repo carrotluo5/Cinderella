@@ -50,6 +50,8 @@ namespace Cinderella.Core.Models
         public string AccentMode { get; set; } = "server";
         public bool CloseToTray { get; set; }
         public bool ShowTrayIcon { get; set; } = true;
+        public bool HideToTrayOnLaunch { get; set; }
+        public bool CloseAfterLaunch { get; set; }
         public bool LowResourceMode { get; set; }
         public bool RequireAdminOnStartup { get; set; }
         public bool AutoRefreshAccountOnExit { get; set; } = true;
@@ -100,6 +102,7 @@ namespace Cinderella.Core.Models
         public bool CanStop { get; set; }
         public int ProcessId { get; set; }
         public double TotalPlaytimeHours { get; set; }
+        public double WeekPlaytimeHours { get; set; }
         public double TodayPlaytimeHours { get; set; }
     }
 

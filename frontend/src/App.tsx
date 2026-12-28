@@ -19,7 +19,7 @@ const LauncherSurface = memo(function LauncherSurface({ lowResource }: { lowReso
 
   return (
     <>
-      <div className="launcher-island shrink-0 bg-[#18171A]/92">
+      <div className="launcher-island launcher-sidebar-island shrink-0">
         <GameSidebar />
       </div>
 

@@ -1,5 +1,6 @@
+import { PlaytimePill } from '@launcher-kit/ui';
 import { useState } from 'react';
-import { Clock, HardDrive, Minus, RefreshCw, Settings, X } from 'lucide-react';
+import { HardDrive, Minus, RefreshCw, Settings, X } from 'lucide-react';
 import { rpc } from '../bridge/client';
 import { useLauncherStore } from '../store/useLauncherStore';
 
@@ -106,18 +107,12 @@ export function TitleBar() {
       {/* Right: playtime pill and 3 equal-level circular buttons */}
       <div className="pointer-events-auto flex shrink-0 items-center gap-2">
         {server && (
-          <button
-            type="button"
-            data-testid="playtime-pill"
-            onClick={() => openModal('playtime')}
-            className="hg-glass-btn flex h-9 items-center gap-2 rounded-full px-3.5 text-xs font-medium text-white shadow-lg"
+          <PlaytimePill
+            weekHours={server.weekPlaytimeHours}
+            totalHours={server.totalPlaytimeHours}
             title="查看游玩时长统计"
-          >
-            <Clock className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--accent)' }} />
-            <span className="whitespace-nowrap font-mono-tech">
-              {server.totalPlaytimeHours.toFixed(1)}h
-            </span>
-          </button>
+            onClick={() => openModal('playtime')}
+          />
         )}
 
         <button

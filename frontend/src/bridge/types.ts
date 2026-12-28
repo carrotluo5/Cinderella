@@ -30,6 +30,7 @@ export interface ServerSummary {
   canStop: boolean;
   processId: number;
   totalPlaytimeHours: number;
+  weekPlaytimeHours: number;
   todayPlaytimeHours: number;
 }
 
@@ -140,6 +141,8 @@ export interface UiPreferences {
   accentMode: 'server' | 'azure' | 'champagne';
   closeToTray: boolean;
   showTrayIcon: boolean;
+  hideToTrayOnLaunch: boolean;
+  closeAfterLaunch: boolean;
   lowResourceMode: boolean;
   requireAdminOnStartup: boolean;
   autoRefreshAccountOnExit: boolean;
@@ -152,6 +155,7 @@ export interface AppInfo {
   version: string;
   isElevated: boolean;
   configDir: string;
+  logsDir?: string;
 }
 
 export interface RpcEventMessage {

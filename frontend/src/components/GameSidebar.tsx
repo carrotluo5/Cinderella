@@ -1,5 +1,6 @@
 import { useLayoutEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { SidebarBottomButton } from '@launcher-kit/ui';
 import { ExternalLink, FolderOpen, Play, Settings2, Users } from 'lucide-react';
 import { isWebView2, rpc } from '../bridge/client';
 import type { ServerId } from '../bridge/types';
@@ -121,18 +122,12 @@ export function GameSidebar() {
           })}
         </div>
 
-        {/* Bottom quick entry to Account Manager */}
-        <div className="flex w-full justify-center pt-2">
-          <button
-            type="button"
-            data-testid="sidebar-accounts-btn"
-            onClick={() => openModal('accounts')}
-            className="flex h-12 w-12 items-center justify-center rounded-[12px] text-zinc-300 transition hover:bg-white/14 hover:text-white"
-            title="多账号管理"
-          >
-            <Users className="h-6 w-6" />
-          </button>
-        </div>
+        {/* Bottom unified 4-square button matching TalosLauncher */}
+        <SidebarBottomButton
+          testId="sidebar-manage-servers"
+          title="区服设置与目录"
+          onClick={() => openModal('serverSettings')}
+        />
       </aside>
 
       {menu &&
