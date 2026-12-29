@@ -4,7 +4,6 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
-using System.Windows;
 using Microsoft.Web.WebView2.Core;
 using Cinderella.Core.Bridge;
 using Cinderella.Core.Bridge.Handlers;

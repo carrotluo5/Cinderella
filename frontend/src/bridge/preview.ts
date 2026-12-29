@@ -363,6 +363,6 @@ export async function handlePreviewRpc(method: string, params?: Record<string, u
     return stats;
   }
   if (method === 'window.relaunchAsAdmin') return { ok: true };
-  if (method === 'logs.get') return { text: '[INFO] Cinderella browser preview mode.', revision: 1 };
+  if (method === 'logs.get') return { text: '[INFO] Cinderella browser preview mode.' };
   return { ok: true };
 }

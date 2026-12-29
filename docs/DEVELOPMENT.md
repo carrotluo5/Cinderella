@@ -63,7 +63,7 @@ installer/
   Languages/                           # ChineseSimplified.isl + Inno-Setup-LICENSE.txt
 scripts/
   build.ps1                            # Frontend tests/build -> blur check -> Release x64 build -> Core xUnit
-  package-release.ps1                  # Emits -setup.exe, -update.zip, -update.zip.sha256, latest.json
+  package-release.ps1                  # Thin wrapper delegating to shared/launcher-kit/scripts/package-windows-release.ps1 (emits -setup.exe, -update.zip, -update.zip.sha256, latest.json)
   build-icon.py                        # Generates 7-frame squircle cinderella.ico & 512×512 PNGs from 1024×1024 SR Ashley close-up (ashley-assistant-sr.png)
 docs/
   DEVELOPMENT.md                       # Maintainer and agent specification (this file)
@@ -75,10 +75,10 @@ frontend/                              # React 19 + TypeScript + Tailwind v4 + V
     bridge/                            # client.ts, types.ts, preview.ts
     store/useLauncherStore.ts          # Zustand store
     theme/serverThemes.ts              # CN (#84BDF7) / Global (#E8D5A3) themes
-    utils/                             # frost.ts, format.ts, useLowResourceMode.ts
+    utils/                             # toolIcons.ts, useLowResourceMode.ts
     components/                        # GameSidebar, TitleBar, HeroBackdrop, QuickToolRail, NoticePanel,
-                                       # LaunchCommandBar, StageFrost, AppUpdatePanel, ToastStack, CinderellaAvatar
-      modals/                          # ModalHost, ModalShell, AccountManagerModal, ServerSettingsModal,
+                                       # LaunchCommandBar, AppUpdatePanel, ToastStack, CinderellaAvatar (StageFrost from @launcher-kit/ui)
+      modals/                          # ModalHost, AccountManagerModal, ServerSettingsModal, (ModalShell from @launcher-kit/ui)
                                        # GlobalSettingsModal, ManageToolsModal, PlaytimeModal
 shared/launcher-kit/                  # Read-only LauncherKit Git submodule (Core, Host.Wpf, ui, scripts)
 src/
@@ -88,12 +88,12 @@ src/
     Bridge/                            # BridgeDispatcher.cs + Handlers/AppWindowBridgeHandler.cs
   Cinderella.Core/                     # Core library & RPC handlers (references LauncherKit.Core)
     Models/AppConfig.cs                # Config, DTOs, update DTOs
-    Bridge/                            # Thin wrappers over LauncherKit.Core.Bridge + handlers
+    Bridge/                            # BridgeExecutionContext.cs + Handlers/ (Servers, Accounts, MediaNotices, Tools, SettingsLogs); uses LauncherKit.Core.Bridge directly
     Services/                          # ServerCatalog (cn / bilibili / global), SilverPalaceDiscoveryService, SilverPalaceHandshake,
-                                       # SilverPalaceTemplateService, HeSdkKvParser, HeSdkInspector, HeSdkAccountService,
+                                       # SilverPalaceTemplateService, HeSdkKvParser, HeSdkInspector, HeSdkAccountService, HeSdkSnapshotStore,
                                        # BilibiliAccountService (delegates SQLite & cache safety to LauncherKit.Core.Bilibili),
-                                       # GameProcessService, PlaytimeService, MediaService, WebsiteIconService (wrapper),
-                                       # ConfigStore, LauncherPaths, LogHelper, WebViewGhostWindowPolicy/WebViewResourcePolicy (wrappers),
+                                       # GameProcessService, PlaytimeService, MediaService, ToolCatalogService, WebsiteIconService (wrapper),
+                                       # ConfigStore, LauncherPaths, LogHelper (via RollingLogBuffer), uses LauncherKit.Core.WebView directly,
                                        # AppUpdateService (wrapper over LauncherKit.Core.Updates; includes LauncherKit.Core.dll)
   Cinderella.Core.Tests/               # xUnit tests (discovery, handshake, HeSDK, Bilibili SDK, bridge/tools, AppUpdateService)
 ```
@@ -110,8 +110,8 @@ WebView2 virtual host mappings (`MainWindow.xaml.cs`):
 
 | Namespace | Methods |
 | --- | --- |
-| `app.*` | `app.getInfo`, `app.getUpdateMirrors`, `app.checkUpdate`, `app.prepareUpdate`, `app.installUpdate`, `app.openExternal`, `app.openDataFolder` |
-| `window.*` | `window.drag`, `window.minimize`, `window.close`, `window.setOverlayMode` |
+| `app.*` | `app.getInfo`, `app.checkUpdate`, `app.prepareUpdate`, `app.installUpdate`, `app.openExternal`, `app.openDataFolder` |
+| `window.*` | `window.drag`, `window.minimize`, `window.close`, `window.setOverlayMode`, `window.relaunchAsAdmin` |
 | `servers.*` | `servers.list`, `servers.rescan`, `servers.launch`, `servers.stop`, `servers.openOfficialLauncher`, `servers.openFolder`, `servers.clearWebCache`, `servers.pickGamePath`, `servers.pickLauncherPath`, `servers.updateSettings` |
 | `accounts.*` | `accounts.getState`, `accounts.add`, `accounts.importActive`, `accounts.backup`, `accounts.apply`, `accounts.prepareNewLogin`, `accounts.rename`, `accounts.setEnabled`, `accounts.setDefault`, `accounts.delete`, `accounts.reorder` |
 | `notices.*` / `media.*` | `notices.getTemplate`, `media.pickCustomBackground`, `media.clearCustomBackground` |
@@ -124,8 +124,8 @@ WebView2 virtual host mappings (`MainWindow.xaml.cs`):
 
 Implemented via a thin `AppUpdateService.cs` wrapper over `LauncherKit.Core.Updates.AppUpdateService` (with `LauncherKit.Core.dll` included in `WorkerFiles` and `scripts/package-release.ps1`):
 
-1. **Built-in acceleration mirrors** (default priority, configurable via `UiPreferences.UseUpdateMirror`):
-   - `https://gh-proxy.com/` → `https://hk.gh-proxy.org/` → `https://gh-proxy.org/` → `https://ghproxy.net/` → `https://ghfast.top/` → GitHub direct fallback.
+1. **Built-in acceleration mirrors** (from `LauncherKit.Core.Updates.AppUpdateMirrors.DefaultMirrors`, configurable via `UiPreferences.UseUpdateMirror`):
+   - `https://edgeone.gh-proxy.org/` → `https://wget.la/` → `https://hk.gh-proxy.org/` → `https://gh-proxy.org/` → `https://ghproxy.net/` → `https://ghproxy.vip/` → GitHub direct fallback.
    - Turning `UseUpdateMirror` off reverses order to GitHub direct first, mirrors as fallback.
 2. **Discovery**:
    - First fetches `https://github.com/<repo>/releases/latest/download/latest.json` across candidate endpoints (8 s per mirror, 15 s direct).
