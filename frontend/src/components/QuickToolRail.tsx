@@ -11,7 +11,7 @@ import { rpc } from '../bridge/client';
 import type { QuickTool } from '../bridge/types';
 import { useLauncherStore } from '../store/useLauncherStore';
 import { getBuiltInToolIconUrl, matchesServerScope } from '../utils/toolIcons';
-import { FrostLayer } from './StageFrost';
+import { FrostLayer } from '@launcher-kit/ui';
 
 const itemBtnClass =
   'group relative flex h-10 w-10 items-center justify-center rounded-full text-white/95 drop-shadow-[0_1px_4px_rgba(0,0,0,0.4)] transition hover:bg-white/24 hover:text-white';

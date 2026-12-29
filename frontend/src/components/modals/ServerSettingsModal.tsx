@@ -1,10 +1,9 @@
 import { useState } from 'react';
-import { SettingsToggle } from '@launcher-kit/ui';
+import { ModalShell, SettingsToggle } from '@launcher-kit/ui';
 import { FolderSearch, Image, RefreshCw, Trash2 } from 'lucide-react';
 import { rpc } from '../../bridge/client';
 import type { ServerSummary } from '../../bridge/types';
 import { useLauncherStore } from '../../store/useLauncherStore';
-import { ModalShell } from './ModalShell';
 
 export function ServerSettingsModal() {
   const servers = useLauncherStore((s) => s.servers);

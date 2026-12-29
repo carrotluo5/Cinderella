@@ -9,6 +9,7 @@ using System.Windows.Input;
 using Microsoft.Web.WebView2.Core;
 using Cinderella.Core.Services;
 using Cinderella.Host.Bridge;
+using LauncherKit.Core.WebView;
 using LauncherKit.Host.Wpf;
 using WinForms = System.Windows.Forms;
 

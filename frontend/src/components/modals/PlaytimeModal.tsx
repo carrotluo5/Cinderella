@@ -2,8 +2,7 @@ import { useEffect, useState } from 'react';
 import { rpc } from '../../bridge/client';
 import type { PlaytimeStats } from '../../bridge/types';
 import { useLauncherStore } from '../../store/useLauncherStore';
-import { formatDuration, sumPlaytimeHours } from '../../utils/format';
-import { ModalShell } from './ModalShell';
+import { ModalShell, formatDuration, sumPlaytimeHours } from '@launcher-kit/ui';
 
 export function PlaytimeModal() {
   const server = useLauncherStore((s) => s.servers.find((x) => x.serverId === s.selectedServerId));

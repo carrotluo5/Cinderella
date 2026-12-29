@@ -13,8 +13,7 @@ import {
 } from 'lucide-react';
 import { rpc } from '../bridge/client';
 import { resolveEffectiveAccountId, useLauncherStore } from '../store/useLauncherStore';
-import { formatChannelName } from '../utils/format';
-import { FrostLayer } from './StageFrost';
+import { FrostLayer, formatChannelName } from '@launcher-kit/ui';
 
 export function LaunchCommandBar() {
   const servers = useLauncherStore((s) => s.servers);

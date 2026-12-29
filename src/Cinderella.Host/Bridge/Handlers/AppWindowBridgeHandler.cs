@@ -4,10 +4,11 @@ using System.Threading;
 using System.Threading.Tasks;
 using Cinderella.Core.Bridge;
 using Cinderella.Core.Services;
+using LauncherKit.Core.Bridge;
 
 namespace Cinderella.Host.Bridge.Handlers
 {
-    internal sealed class AppWindowBridgeHandler : IBridgeMethodHandler
+    internal sealed class AppWindowBridgeHandler : IBridgeMethodHandler<BridgeExecutionContext>
     {
         private readonly MainWindow _window;
         private readonly AppUpdateService _appUpdates;

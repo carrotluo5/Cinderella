@@ -6,6 +6,8 @@ using System.Threading.Tasks;
 using Cinderella.Core.Bridge;
 using Cinderella.Core.Bridge.Handlers;
 using Cinderella.Core.Services;
+using LauncherKit.Core.Bridge;
+using LauncherKit.Core.WebView;
 using Xunit;
 
 namespace Cinderella.Core.Tests
@@ -68,11 +70,12 @@ namespace Cinderella.Core.Tests
         public async Task BridgeProcessorDispatchesSettingsAndPlaytime()
         {
             var ctx = new BridgeExecutionContext();
-            var proc = new BridgeRpcProcessor(ctx, new IBridgeMethodHandler[]
+            var proc = new BridgeRpcProcessor<BridgeExecutionContext>(ctx, new IBridgeMethodHandler<BridgeExecutionContext>[]
             {
                 new ServersBridgeHandler(),
-                new ToolsSettingsBridgeHandler()
-            });
+                new ToolsBridgeHandler(),
+                new SettingsLogsBridgeHandler()
+            }, ctx.JsonOptions, LogHelper.LogError);
 
             PlaytimeService.AddSeconds("cn", 3600, new DateTime(2026, 12, 25, 12, 0, 0));
             var stats = PlaytimeService.GetStats("cn", 7, new DateTime(2026, 12, 25, 12, 0, 0));
@@ -182,7 +185,7 @@ namespace Cinderella.Core.Tests
             var imported = WebsiteIconService.ImportLocalIcon(srcIcon);
 
             var ctx = new BridgeExecutionContext();
-            var proc = new BridgeRpcProcessor(ctx, new IBridgeMethodHandler[] { new ToolsSettingsBridgeHandler() });
+            var proc = new BridgeRpcProcessor<BridgeExecutionContext>(ctx, new IBridgeMethodHandler<BridgeExecutionContext>[] { new ToolsBridgeHandler() }, ctx.JsonOptions, LogHelper.LogError);
 
             // Add custom tool for CN with preFetchedIconPath at slot 0.
             var addRes = await proc.ProcessJsonAsync(JsonSerializer.Serialize(new
@@ -251,7 +254,7 @@ namespace Cinderella.Core.Tests
         {
             var trayChanges = new System.Collections.Generic.List<bool>();
             var ctx = new BridgeExecutionContext { ApplyTrayVisibility = trayChanges.Add };
-            var proc = new BridgeRpcProcessor(ctx, new IBridgeMethodHandler[] { new ToolsSettingsBridgeHandler() });
+            var proc = new BridgeRpcProcessor<BridgeExecutionContext>(ctx, new IBridgeMethodHandler<BridgeExecutionContext>[] { new SettingsLogsBridgeHandler() }, ctx.JsonOptions, LogHelper.LogError);
 
             var toTray = await proc.ProcessJsonAsync(JsonSerializer.Serialize(new
             {

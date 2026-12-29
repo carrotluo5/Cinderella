@@ -2,10 +2,11 @@ using System;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Cinderella.Core.Services;
+using LauncherKit.Core.Bridge;
 
 namespace Cinderella.Core.Bridge.Handlers
 {
-    public sealed class AccountsBridgeHandler : IBridgeMethodHandler
+    public sealed class AccountsBridgeHandler : IBridgeMethodHandler<BridgeExecutionContext>
     {
         public bool CanHandle(string method) => method.StartsWith("accounts.", StringComparison.Ordinal);
 

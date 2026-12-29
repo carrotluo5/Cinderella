@@ -4,10 +4,11 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Cinderella.Core.Services;
+using LauncherKit.Core.Bridge;
 
 namespace Cinderella.Core.Bridge.Handlers
 {
-    public sealed class ServersBridgeHandler : IBridgeMethodHandler
+    public sealed class ServersBridgeHandler : IBridgeMethodHandler<BridgeExecutionContext>
     {
         public bool CanHandle(string method) =>
             method.StartsWith("servers.", StringComparison.Ordinal) ||

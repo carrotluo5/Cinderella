@@ -2,10 +2,11 @@ using System;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Cinderella.Core.Services;
+using LauncherKit.Core.Bridge;
 
 namespace Cinderella.Core.Bridge.Handlers
 {
-    public sealed class MediaNoticesBridgeHandler : IBridgeMethodHandler
+    public sealed class MediaNoticesBridgeHandler : IBridgeMethodHandler<BridgeExecutionContext>
     {
         public bool CanHandle(string method) =>
             method.StartsWith("media.", StringComparison.Ordinal) ||

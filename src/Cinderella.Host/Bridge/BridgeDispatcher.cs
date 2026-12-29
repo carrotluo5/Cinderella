@@ -9,6 +9,7 @@ using Microsoft.Web.WebView2.Core;
 using Cinderella.Core.Bridge;
 using Cinderella.Core.Bridge.Handlers;
 using Cinderella.Core.Services;
+using LauncherKit.Core.Bridge;
 using Microsoft.Win32;
 
 namespace Cinderella.Host.Bridge
@@ -17,7 +18,7 @@ namespace Cinderella.Host.Bridge
     {
         private readonly MainWindow _window;
         private readonly BridgeExecutionContext _context;
-        private readonly BridgeRpcProcessor _processor;
+        private readonly BridgeRpcProcessor<BridgeExecutionContext> _processor;
         private readonly AppUpdateService _appUpdates;
         private CoreWebView2 _core;
         private bool _disposed;
@@ -57,14 +58,15 @@ namespace Cinderella.Host.Bridge
                 ApplyCloseAfterLaunch = () => _window.Dispatcher.BeginInvoke(_window.ForceQuit)
             };
 
-            _processor = new BridgeRpcProcessor(_context, new IBridgeMethodHandler[]
+            _processor = new BridgeRpcProcessor<BridgeExecutionContext>(_context, new IBridgeMethodHandler<BridgeExecutionContext>[]
             {
                 new Handlers.AppWindowBridgeHandler(_window, _appUpdates, repo, ver),
                 new ServersBridgeHandler(),
                 new AccountsBridgeHandler(),
                 new MediaNoticesBridgeHandler(),
-                new ToolsSettingsBridgeHandler()
-            });
+                new ToolsBridgeHandler(),
+                new SettingsLogsBridgeHandler()
+            }, _context.JsonOptions, LogHelper.LogError);
 
             GameProcessService.StatusChanged += OnGameStatusChanged;
             GameProcessService.AccountsChanged += OnAccountsChanged;

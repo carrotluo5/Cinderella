@@ -1,13 +1,13 @@
 import { useCallback, useMemo } from 'react';
 import {
   ManageToolsModalContent,
+  ModalShell,
   type ManagedToolItem,
 } from '@launcher-kit/ui';
 import { isWebView2, rpc } from '../../bridge/client';
 import type { ImportedToolIconResult, QuickTool, WebsiteIconProbeResult } from '../../bridge/types';
 import { useLauncherStore } from '../../store/useLauncherStore';
 import { getBuiltInToolIconUrl, matchesServerScope } from '../../utils/toolIcons';
-import { ModalShell } from './ModalShell';
 
 function toManagedTool(tool: QuickTool): ManagedToolItem {
   return {

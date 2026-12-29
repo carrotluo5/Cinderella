@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { useFrostSource } from './StageFrost';
+import { useFrostSource } from '@launcher-kit/ui';
 import { useLauncherStore } from '../store/useLauncherStore';
 
 export function HeroBackdrop({ lowResource }: { lowResource: boolean }) {

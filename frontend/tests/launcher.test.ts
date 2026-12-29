@@ -2,9 +2,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { resolveThemeTokens } from '../src/theme/serverThemes.ts';
 import { matchesServerScope } from '../src/utils/toolIcons.ts';
-import { formatBytes, formatChannelName, formatDuration, formatShortHash } from '../src/utils/format.ts';
 import { resolveEffectiveAccountId, useLauncherStore } from '../src/store/useLauncherStore.ts';
-import { bindModalEscape } from '@launcher-kit/ui';
+import {
+  bindModalEscape,
+  formatBytes,
+  formatChannelName,
+  formatDuration,
+  formatShortHash,
+} from '@launcher-kit/ui';
 import type { AccountState } from '../src/bridge/types.ts';
 
 test('resolveThemeTokens maps CN/Bilibili/Global and explicit theme overrides', () => {

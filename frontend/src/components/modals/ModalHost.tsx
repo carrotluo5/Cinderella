@@ -1,11 +1,10 @@
 import { useEffect } from 'react';
-import { bindModalEscape } from '@launcher-kit/ui';
+import { ModalBackdrop, bindModalEscape } from '@launcher-kit/ui';
 import { AnimatePresence } from 'framer-motion';
 import { useLauncherStore } from '../../store/useLauncherStore';
 import { AccountManagerModal } from './AccountManagerModal';
 import { GlobalSettingsModal } from './GlobalSettingsModal';
 import { ManageToolsModal } from './ManageToolsModal';
-import { ModalBackdrop } from './ModalShell';
 import { PlaytimeModal } from './PlaytimeModal';
 import { ServerSettingsModal } from './ServerSettingsModal';
 

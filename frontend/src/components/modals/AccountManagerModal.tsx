@@ -1,5 +1,13 @@
 import { useEffect, useState } from 'react';
-import { AccountAddBar, AccountSlotRow, type AccountSlotBadge } from '@launcher-kit/ui';
+import {
+  AccountAddBar,
+  AccountSlotRow,
+  ModalShell,
+  formatChannelName,
+  formatShortHash,
+  formatUnixSeconds,
+  type AccountSlotBadge,
+} from '@launcher-kit/ui';
 import {
   AlertTriangle,
   Eraser,
@@ -10,8 +18,6 @@ import {
 import { rpc } from '../../bridge/client';
 import type { AccountState } from '../../bridge/types';
 import { useLauncherStore } from '../../store/useLauncherStore';
-import { formatChannelName, formatShortHash, formatUnixSeconds } from '../../utils/format';
-import { ModalShell } from './ModalShell';
 
 export function AccountManagerModal() {
   const servers = useLauncherStore((s) => s.servers);

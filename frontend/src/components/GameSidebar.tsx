@@ -1,12 +1,11 @@
 import { useLayoutEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { SidebarBottomButton } from '@launcher-kit/ui';
+import { FrostLayer, SidebarBottomButton } from '@launcher-kit/ui';
 import { ExternalLink, FolderOpen, Play, Settings2, Users } from 'lucide-react';
 import { isWebView2, rpc } from '../bridge/client';
 import type { ServerId } from '../bridge/types';
 import { useLauncherStore } from '../store/useLauncherStore';
 import { CinderellaAvatar, ServerGameIcon } from './CinderellaAvatar';
-import { FrostLayer } from './StageFrost';
 
 interface ContextMenuState {
   serverId: ServerId;

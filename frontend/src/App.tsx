@@ -1,5 +1,5 @@
 import { memo, useEffect, useLayoutEffect, useRef } from 'react';
-import { scheduleStartupUpdateCheck } from '@launcher-kit/ui';
+import { StageFrost, scheduleStartupUpdateCheck } from '@launcher-kit/ui';
 import { isWebView2, rpc } from './bridge/client';
 import type { AppUpdateInfo } from './bridge/types';
 import { GameSidebar } from './components/GameSidebar';
@@ -7,7 +7,6 @@ import { HeroBackdrop } from './components/HeroBackdrop';
 import { LaunchCommandBar } from './components/LaunchCommandBar';
 import { NoticePanel } from './components/NoticePanel';
 import { QuickToolRail } from './components/QuickToolRail';
-import { StageFrost } from './components/StageFrost';
 import { TitleBar } from './components/TitleBar';
 import { ToastStack } from './components/ToastStack';
 import { ModalHost } from './components/modals/ModalHost';

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { centerCrop, createFrost } from '../src/utils/frost.ts';
+import { centerCrop, createFrost } from '@launcher-kit/ui';
 
 test('centerCrop matches centered cover scaling for landscape and portrait media', () => {
   const land = centerCrop(1920, 1080, 1152, 716);
