@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Cinderella.Core.Services;
+using KitAppUpdateMirrors = LauncherKit.Core.Updates.AppUpdateMirrors;
 using Xunit;
 
 namespace Cinderella.Core.Tests
@@ -21,19 +22,19 @@ namespace Cinderella.Core.Tests
             var uri = new Uri("https://github.com/Owner/Cinderella/releases/latest/download/latest.json");
 
             var mirrorFirst = AppUpdateService.BuildCandidateEndpoints(uri, preferMirror: true);
-            Assert.Equal(AppUpdateService.BuiltInMirrors.Count + 1, mirrorFirst.Count);
-            Assert.All(mirrorFirst.Take(AppUpdateService.BuiltInMirrors.Count), e => Assert.True(e.IsMirror));
+            Assert.Equal(KitAppUpdateMirrors.DefaultMirrors.Count + 1, mirrorFirst.Count);
+            Assert.All(mirrorFirst.Take(KitAppUpdateMirrors.DefaultMirrors.Count), e => Assert.True(e.IsMirror));
             Assert.False(mirrorFirst[^1].IsMirror);
             Assert.Equal(uri, mirrorFirst[^1].Uri);
-            Assert.StartsWith("https://gh-proxy.com/", mirrorFirst[0].Uri.AbsoluteUri, StringComparison.Ordinal);
+            Assert.StartsWith("https://edgeone.gh-proxy.org/", mirrorFirst[0].Uri.AbsoluteUri, StringComparison.Ordinal);
 
             var directFirst = AppUpdateService.BuildCandidateEndpoints(uri, preferMirror: false);
             Assert.False(directFirst[0].IsMirror);
             Assert.Equal(uri, directFirst[0].Uri);
             Assert.All(directFirst.Skip(1), e => Assert.True(e.IsMirror));
 
-            var reordered = AppUpdateService.BuildCandidateEndpoints(uri, preferMirror: true, "ghproxy.net 镜像");
-            Assert.Equal("ghproxy.net 镜像", reordered[0].SourceName);
+            var reordered = AppUpdateService.BuildCandidateEndpoints(uri, preferMirror: true, "ghproxy.net");
+            Assert.Equal("ghproxy.net", reordered[0].SourceName);
             Assert.Equal(uri, reordered[^1].Uri);
         }
 

@@ -15,6 +15,8 @@ namespace Cinderella.Core.Bridge
         public bool Ok { get; set; }
         public object Data { get; set; }
         public string Error { get; set; }
+        public string ErrorCode { get; set; }
+        public object ErrorData { get; set; }
     }
 
     public sealed class RpcEvent

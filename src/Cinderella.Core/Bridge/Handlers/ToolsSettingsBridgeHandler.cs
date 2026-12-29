@@ -328,12 +328,12 @@ namespace Cinderella.Core.Bridge.Handlers
                 case "logs.get":
                 {
                     var maxLines = BridgeArgReader.GetInt(args, "maxLines") ?? 300;
-                    return new { text = LogHelper.ReadAllText(maxLines), revision = LogHelper.Revision };
+                    return new { text = LogHelper.ReadAllText(maxLines) };
                 }
 
                 case "logs.clear":
                     LogHelper.Clear();
-                    return new { text = "", revision = LogHelper.Revision };
+                    return new { text = "" };
 
                 case "logs.openFolder":
                     ctx.OpenFolder(LauncherPaths.LogsDir);

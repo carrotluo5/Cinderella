@@ -38,7 +38,9 @@ namespace Cinderella.Core.Bridge
                     Id = response.Id,
                     Ok = response.Ok,
                     Data = response.Data,
-                    Error = response.Error
+                    Error = response.Error,
+                    ErrorCode = response.ErrorCode,
+                    ErrorData = response.ErrorData
                 });
 
         public string SerializeEvent(string eventName, object payload) =>
@@ -52,7 +54,9 @@ namespace Cinderella.Core.Bridge
                     Id = response.Id,
                     Ok = response.Ok,
                     Data = response.Data,
-                    Error = response.Error
+                    Error = response.Error,
+                    ErrorCode = response.ErrorCode,
+                    ErrorData = response.ErrorData
                 };
     }
 }

@@ -11,15 +11,6 @@ namespace Cinderella.Core.Services
         private const long MaxLogBytes = 5L * 1024 * 1024;
         private static readonly object Sync = new();
         private static readonly Queue<string> Ring = new(MaxMemoryEntries);
-        private static long _revision;
-
-        public static long Revision
-        {
-            get
-            {
-                lock (Sync) return _revision;
-            }
-        }
 
         public static void Log(string message) => Write("INFO", message);
 
@@ -60,7 +51,6 @@ namespace Cinderella.Core.Services
             lock (Sync)
             {
                 Ring.Clear();
-                _revision++;
                 try
                 {
                     if (File.Exists(LauncherPaths.LogFilePath))
@@ -80,7 +70,6 @@ namespace Cinderella.Core.Services
             {
                 if (Ring.Count >= MaxMemoryEntries) Ring.Dequeue();
                 Ring.Enqueue(line);
-                _revision++;
 
                 try
                 {

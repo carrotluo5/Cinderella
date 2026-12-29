@@ -10,8 +10,6 @@ using KitAppUpdateService = LauncherKit.Core.Updates.AppUpdateService;
 
 namespace Cinderella.Core.Services
 {
-    public sealed record AppUpdateMirror(string Id, string DisplayName, string Prefix);
-
     public sealed record AppUpdateInfo(
         string CurrentVersion,
         string LatestVersion,
@@ -24,25 +22,6 @@ namespace Cinderella.Core.Services
 
     public sealed class AppUpdateService
     {
-        public static IReadOnlyList<AppUpdateMirror> BuiltInMirrors { get; } = new[]
-        {
-            new AppUpdateMirror("gh-proxy-com", "gh-proxy.com 镜像", "https://gh-proxy.com/"),
-            new AppUpdateMirror("hk-gh-proxy", "hk.gh-proxy.org 镜像", "https://hk.gh-proxy.org/"),
-            new AppUpdateMirror("gh-proxy-org", "gh-proxy.org 镜像", "https://gh-proxy.org/"),
-            new AppUpdateMirror("ghproxy-net", "ghproxy.net 镜像", "https://ghproxy.net/"),
-            new AppUpdateMirror("ghfast-top", "ghfast.top 镜像", "https://ghfast.top/")
-        };
-
-        private static readonly IReadOnlyList<AppUpdateMirrorEndpoint> MirrorEndpoints = BuiltInMirrors
-            .Select(m => new AppUpdateMirrorEndpoint(
-                m.Id,
-                m.DisplayName,
-                m.DisplayName,
-                m.Prefix,
-                SupportsApi: !string.Equals(m.Id, "ghproxy-net", StringComparison.OrdinalIgnoreCase),
-                SupportsAssets: true))
-            .ToList();
-
         private static readonly string[] WorkerFiles =
         [
             "Cinderella.exe",
@@ -101,8 +80,7 @@ namespace Cinderella.Core.Services
             RequireReleaseManifest = true,
             FallbackLogDirectory = LauncherPaths.ConfigDir,
             LogInfo = LogHelper.Log,
-            LogError = LogHelper.LogError,
-            Mirrors = MirrorEndpoints
+            LogError = LogHelper.LogError
         };
 
         public static bool IsUpdating => KitAppUpdateService.IsUpdating(CreateOptions());
@@ -124,7 +102,7 @@ namespace Cinderella.Core.Services
             Uri githubUri,
             bool preferMirror,
             string preferredSourceName = null) =>
-            AppUpdateMirrors.BuildCandidateEndpoints(githubUri, preferMirror, MirrorEndpoints, preferredSourceName)
+            AppUpdateMirrors.BuildCandidateEndpoints(githubUri, preferMirror, mirrors: null, preferredSourceName)
                 .Select(x => new UpdateEndpoint(x.Uri, x.Endpoint.Name, x.Endpoint.IsMirror))
                 .ToList();
 

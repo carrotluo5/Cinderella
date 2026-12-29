@@ -176,12 +176,6 @@ export interface ImportedToolIconResult {
   iconUrl: string;
 }
 
-export interface UpdateMirrorInfo {
-  id: string;
-  displayName: string;
-  prefix: string;
-}
-
 export interface AppUpdateInfo {
   currentVersion: string;
   latestVersion: string | null;

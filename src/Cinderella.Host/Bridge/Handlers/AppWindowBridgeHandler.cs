@@ -53,9 +53,6 @@ namespace Cinderella.Host.Bridge.Handlers
                     };
                 }
 
-                case "app.getUpdateMirrors":
-                    return AppUpdateService.BuiltInMirrors;
-
                 case "app.checkUpdate":
                 {
                     var useMirror = BridgeArgReader.GetBool(args, "useMirror") ??
