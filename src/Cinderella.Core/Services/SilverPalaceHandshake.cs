@@ -7,6 +7,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
 
@@ -222,6 +223,19 @@ namespace Cinderella.Core.Services
             return "";
         }
 
+        private sealed record HandshakeHandoffPayload(
+            [property: JsonPropertyName("InstallDir")] string InstallDir,
+            [property: JsonPropertyName("Ticket")] string Ticket,
+            [property: JsonPropertyName("Timestamp")] long Timestamp,
+            [property: JsonPropertyName("env")] string Env,
+            [property: JsonPropertyName("account")] string Account,
+            [property: JsonPropertyName("SubPlatform")] string SubPlatform,
+            [property: JsonPropertyName("TrackId")] string TrackId,
+            [property: JsonPropertyName("DeviceUDID")] string DeviceUdid,
+            [property: JsonPropertyName("IpcPipeName")] string IpcPipeName,
+            [property: JsonPropertyName("ClickId")] string ClickId,
+            [property: JsonPropertyName("heEpicEnv")] string HeEpicEnv);
+
         public static HandshakePayload BuildHandoff(
             HandshakeConstants constants,
             string gameRoot,
@@ -238,20 +252,18 @@ namespace Cinderella.Core.Services
             var clickId = Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
             var keyB64 = Convert.ToBase64String(constants.Key);
 
-            var payload = new Dictionary<string, object>
-            {
-                ["InstallDir"] = Path.GetFullPath(gameRoot),
-                ["Ticket"] = $"||{macAddress ?? ""}|{stamp}|{keyB64}",
-                ["Timestamp"] = timestamp,
-                ["env"] = constants.Env,
-                ["account"] = "",
-                ["SubPlatform"] = subPlatform ?? "",
-                ["TrackId"] = "",
-                ["DeviceUDID"] = deviceUdid ?? "",
-                ["IpcPipeName"] = "",
-                ["ClickId"] = clickId,
-                ["heEpicEnv"] = ""
-            };
+            var payload = new HandshakeHandoffPayload(
+                InstallDir: Path.GetFullPath(gameRoot),
+                Ticket: $"||{macAddress ?? ""}|{stamp}|{keyB64}",
+                Timestamp: timestamp,
+                Env: constants.Env,
+                Account: "",
+                SubPlatform: subPlatform ?? "",
+                TrackId: "",
+                DeviceUdid: deviceUdid ?? "",
+                IpcPipeName: "",
+                ClickId: clickId,
+                HeEpicEnv: "");
 
             var jsonBytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(payload, PayloadJsonOptions));
             var sealedPayload = Seal(jsonBytes, constants.Key, constants.Iv);

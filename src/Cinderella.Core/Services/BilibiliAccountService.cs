@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using Cinderella.Core.Models;
 using LauncherKit.Core.Bilibili;
+using LauncherKit.Core.IO;
 
 namespace Cinderella.Core.Services
 {
@@ -52,7 +53,7 @@ namespace Cinderella.Core.Services
         public static HeSdkInspection Inspect(ServerDefinition def, string gameRoot)
         {
             var liveDir = GetLiveCacheDir(def);
-            if (!Directory.Exists(liveDir) || BilibiliCacheSafety.IsReparsePoint(liveDir))
+            if (!Directory.Exists(liveDir) || AtomicFileOps.IsReparsePoint(liveDir))
             {
                 return new HeSdkInspection
                 {
@@ -62,7 +63,7 @@ namespace Cinderella.Core.Services
             }
 
             var dbPath = Path.Combine(liveDir, AccountDbName);
-            var hasDb = File.Exists(dbPath) && !BilibiliCacheSafety.IsReparsePoint(dbPath);
+            var hasDb = File.Exists(dbPath) && !AtomicFileOps.IsReparsePoint(dbPath);
             if (!hasDb)
             {
                 return new HeSdkInspection
@@ -191,7 +192,7 @@ namespace Cinderella.Core.Services
         public static void CopyLiveToSlotAtomic(ServerDefinition def, string destinationDir, object metadata)
         {
             var liveDir = GetLiveCacheDir(def);
-            if (!Directory.Exists(liveDir) || BilibiliCacheSafety.IsReparsePoint(liveDir))
+            if (!Directory.Exists(liveDir) || AtomicFileOps.IsReparsePoint(liveDir))
                 throw new InvalidOperationException($"找不到 Bilibili 账号缓存目录：{liveDir}");
 
             var liveDb = Path.Combine(liveDir, AccountDbName);
@@ -214,7 +215,7 @@ namespace Cinderella.Core.Services
                 {
                     var src = Path.Combine(liveDir, rel.Replace('/', Path.DirectorySeparatorChar));
                     var dst = Path.Combine(stageDataDir, rel.Replace('/', Path.DirectorySeparatorChar));
-                    BilibiliCacheSafety.CopyFileShared(src, dst, BilibiliCacheSafety.MaxFileBytes, writeThrough: true);
+                    AtomicFileOps.CopyFileShared(src, dst, BilibiliCacheSafety.MaxFileBytes, writeThrough: true);
                 }
 
                 var stagedDb = Path.Combine(stageDataDir, AccountDbName);
@@ -229,18 +230,18 @@ namespace Cinderella.Core.Services
                         new UTF8Encoding(false));
                 }
 
-                BilibiliCacheSafety.ReplaceDirectoryAtomic(stagingDir, destinationDir);
+                AtomicFileOps.ReplaceDirectoryAtomic(stagingDir, destinationDir);
             }
             finally
             {
-                BilibiliCacheSafety.TryDeleteDirectory(stagingDir);
+                AtomicFileOps.TryDeleteDirectory(stagingDir);
             }
         }
 
         public static void SwapLiveCacheFromSlot(ServerDefinition def, string slotDir)
         {
             var srcDataDir = Path.Combine(slotDir, DataDirName);
-            if (!Directory.Exists(srcDataDir) || BilibiliCacheSafety.IsReparsePoint(srcDataDir))
+            if (!Directory.Exists(srcDataDir) || AtomicFileOps.IsReparsePoint(srcDataDir))
                 throw new InvalidOperationException("账号快照数据目录不存在或无效。");
 
             var srcDb = Path.Combine(srcDataDir, AccountDbName);
@@ -248,7 +249,7 @@ namespace Cinderella.Core.Services
                 throw new InvalidOperationException("该 B 服账号快照缺少有效的 account.db。");
 
             var liveDir = GetLiveCacheDir(def);
-            if (Directory.Exists(liveDir) && BilibiliCacheSafety.IsReparsePoint(liveDir))
+            if (Directory.Exists(liveDir) && AtomicFileOps.IsReparsePoint(liveDir))
                 throw new InvalidOperationException("Bilibili 账号缓存目录异常（符号链接），已取消操作。");
             Directory.CreateDirectory(liveDir);
 
@@ -282,14 +283,14 @@ namespace Cinderella.Core.Services
                 {
                     var src = Path.Combine(srcDataDir, rel.Replace('/', Path.DirectorySeparatorChar));
                     var dst = Path.Combine(stageRoot, rel.Replace('/', Path.DirectorySeparatorChar));
-                    BilibiliCacheSafety.CopyFileShared(src, dst, BilibiliCacheSafety.MaxFileBytes, writeThrough: true);
+                    AtomicFileOps.CopyFileShared(src, dst, BilibiliCacheSafety.MaxFileBytes, writeThrough: true);
                 }
 
                 Directory.CreateDirectory(backupRoot);
                 foreach (var rel in touchedFiles)
                 {
                     var liveFile = Path.Combine(liveDir, rel.Replace('/', Path.DirectorySeparatorChar));
-                    if (!File.Exists(liveFile) || BilibiliCacheSafety.IsReparsePoint(liveFile)) continue;
+                    if (!File.Exists(liveFile) || AtomicFileOps.IsReparsePoint(liveFile)) continue;
                     var bakFile = Path.Combine(backupRoot, rel.Replace('/', Path.DirectorySeparatorChar));
                     Directory.CreateDirectory(Path.GetDirectoryName(bakFile)!);
                     File.Move(liveFile, bakFile, overwrite: true);
@@ -335,15 +336,15 @@ namespace Cinderella.Core.Services
             }
             finally
             {
-                BilibiliCacheSafety.TryDeleteDirectory(stageRoot);
-                if (!preserveBackup) BilibiliCacheSafety.TryDeleteDirectory(backupRoot);
+                AtomicFileOps.TryDeleteDirectory(stageRoot);
+                if (!preserveBackup) AtomicFileOps.TryDeleteDirectory(backupRoot);
             }
         }
 
         public static void ClearLiveForNewLogin(ServerDefinition def, string safetyBackupDir)
         {
             var liveDir = GetLiveCacheDir(def);
-            if (!Directory.Exists(liveDir) || BilibiliCacheSafety.IsReparsePoint(liveDir))
+            if (!Directory.Exists(liveDir) || AtomicFileOps.IsReparsePoint(liveDir))
                 return;
 
             var liveDb = Path.Combine(liveDir, AccountDbName);
@@ -355,7 +356,7 @@ namespace Cinderella.Core.Services
             foreach (var rel in ClearableRelativeFiles)
             {
                 var p = Path.Combine(liveDir, rel.Replace('/', Path.DirectorySeparatorChar));
-                if (File.Exists(p) && !BilibiliCacheSafety.IsReparsePoint(p))
+                if (File.Exists(p) && !AtomicFileOps.IsReparsePoint(p))
                     File.Delete(p);
             }
         }
@@ -409,36 +410,12 @@ namespace Cinderella.Core.Services
                    BilibiliCacheSafety.IsAllowedAvatarFile(segments[2]);
         }
 
-        private static List<string> EnumerateAllowedFiles(string rootDir)
-        {
-            var files = new List<string>();
-            Walk(rootDir, 0);
-            return files;
-
-            void Walk(string currentDir, int depth)
-            {
-                if (depth > 2 || BilibiliCacheSafety.IsReparsePoint(currentDir)) return;
-                foreach (var file in Directory.EnumerateFiles(currentDir))
-                {
-                    if (BilibiliCacheSafety.IsReparsePoint(file)) continue;
-                    long length;
-                    try { length = new FileInfo(file).Length; }
-                    catch (IOException) { continue; }
-                    var rel = Path.GetRelativePath(rootDir, file).Replace('\\', '/');
-                    if (ShouldIncludeCacheFile(rel, length))
-                        files.Add(rel);
-                }
-
-                if (depth == 2) return;
-                foreach (var child in Directory.EnumerateDirectories(currentDir))
-                {
-                    var name = Path.GetFileName(child);
-                    if (BilibiliCacheSafety.ExcludedDirNames.Contains(name) || BilibiliCacheSafety.IsReparsePoint(child))
-                        continue;
-                    Walk(child, depth + 1);
-                }
-            }
-        }
+        private static List<string> EnumerateAllowedFiles(string rootDir) =>
+            AtomicFileOps.EnumerateSafeFiles(
+                rootDir,
+                maxDepth: 2,
+                BilibiliCacheSafety.ExcludedDirNames,
+                ShouldIncludeCacheFile);
 
         private static bool IsLoggedOut(string userInfoIniPath)
         {

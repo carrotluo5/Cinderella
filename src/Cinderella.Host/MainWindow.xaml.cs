@@ -224,6 +224,9 @@ namespace Cinderella.Host
             if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
             WebView.Visibility = Visibility.Visible;
             Activate();
+            Topmost = true;
+            Topmost = false;
+            Focus();
             _ghostWindowGuard.EnforceAll();
             _ghostWindowGuard.ScheduleDeferredEnforce();
             UpdateWebViewActivity();
@@ -269,25 +272,36 @@ namespace Cinderella.Host
             UpdateWebViewActivity();
         }
 
-        private void UpdateWebViewActivity()
+        private async void UpdateWebViewActivity()
         {
-            var minimized = WindowState == WindowState.Minimized;
-            var anyRunning = ServerCatalog.All.Any(d => GameProcessService.IsRunning(d.ServerId));
-            _bridge.Emit("window.activityChanged", new { hidden = _isHiddenToTray, minimized, gameRunning = anyRunning, lowResource = _lowResourceMode });
+            if (_forceClosing) return;
+            try
+            {
+                var minimized = WindowState == WindowState.Minimized;
+                var anyRunning = ServerCatalog.All.Any(d => GameProcessService.IsRunning(d.ServerId));
+                _bridge.Emit("window.activityChanged", new { hidden = _isHiddenToTray, minimized, gameRunning = anyRunning, lowResource = _lowResourceMode });
 
-            var core = WebView.CoreWebView2;
-            if (core == null) return;
-            _ = _webViewResources.ApplyAsync(
-                _isHiddenToTray, minimized, _lowResourceMode, anyRunning,
-                async () =>
-                {
-                    try { return await core.TrySuspendAsync(); }
-                    catch { return false; }
-                },
-                () =>
-                {
-                    try { core.Resume(); } catch { }
-                });
+                var core = WebView?.CoreWebView2;
+                if (core == null) return;
+                await _webViewResources.ApplyAsync(
+                    _isHiddenToTray, minimized, _lowResourceMode, anyRunning,
+                    async () =>
+                    {
+                        await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
+                        if (_forceClosing || !_webViewResources.ShouldSuspend || WebView.IsVisible)
+                            return false;
+                        return core.IsSuspended || await core.TrySuspendAsync();
+                    },
+                    () =>
+                    {
+                        if (core.IsSuspended) core.Resume();
+                    });
+            }
+            catch (Exception ex)
+            {
+                if (!_forceClosing)
+                    LogHelper.LogError(ex, "MainWindow.UpdateWebViewActivity");
+            }
         }
 
         private void InitializeTrayIcon()

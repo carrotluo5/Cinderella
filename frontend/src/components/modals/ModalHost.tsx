@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { bindModalEscape } from '@launcher-kit/ui';
 import { AnimatePresence } from 'framer-motion';
 import { useLauncherStore } from '../../store/useLauncherStore';
 import { AccountManagerModal } from './AccountManagerModal';
@@ -7,19 +8,6 @@ import { ManageToolsModal } from './ManageToolsModal';
 import { ModalBackdrop } from './ModalShell';
 import { PlaytimeModal } from './PlaytimeModal';
 import { ServerSettingsModal } from './ServerSettingsModal';
-
-export function bindModalEscape(
-  target: Pick<Window, 'addEventListener' | 'removeEventListener'>,
-  close: () => void,
-) {
-  const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return;
-    event.preventDefault();
-    close();
-  };
-  target.addEventListener('keydown', onKeyDown);
-  return () => target.removeEventListener('keydown', onKeyDown);
-}
 
 export function ModalHost() {
   const modal = useLauncherStore((s) => s.modal);

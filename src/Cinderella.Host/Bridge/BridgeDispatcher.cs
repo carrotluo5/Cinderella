@@ -9,7 +9,7 @@ using Microsoft.Web.WebView2.Core;
 using Cinderella.Core.Bridge;
 using Cinderella.Core.Bridge.Handlers;
 using Cinderella.Core.Services;
-using WinForms = System.Windows.Forms;
+using Microsoft.Win32;
 
 namespace Cinderella.Host.Bridge
 {
@@ -135,14 +135,12 @@ namespace Cinderella.Host.Bridge
             {
                 try
                 {
-                    using var dlg = new WinForms.FolderBrowserDialog
+                    var dlg = new OpenFolderDialog
                     {
-                        Description = description,
-                        UseDescriptionForTitle = true,
-                        ShowNewFolderButton = false
+                        Title = string.IsNullOrWhiteSpace(description) ? "选择目录" : description,
+                        Multiselect = false
                     };
-                    var result = dlg.ShowDialog();
-                    tcs.TrySetResult(result == WinForms.DialogResult.OK ? dlg.SelectedPath : null);
+                    tcs.TrySetResult(dlg.ShowDialog(_window) == true ? dlg.FolderName : null);
                 }
                 catch (Exception ex) { tcs.TrySetException(ex); }
             });
@@ -156,14 +154,14 @@ namespace Cinderella.Host.Bridge
             {
                 try
                 {
-                    using var dlg = new WinForms.OpenFileDialog
+                    var dlg = new OpenFileDialog
                     {
                         Title = title,
                         Filter = filter,
-                        CheckFileExists = true
+                        CheckFileExists = true,
+                        Multiselect = false
                     };
-                    var result = dlg.ShowDialog();
-                    tcs.TrySetResult(result == WinForms.DialogResult.OK ? dlg.FileName : null);
+                    tcs.TrySetResult(dlg.ShowDialog(_window) == true ? dlg.FileName : null);
                 }
                 catch (Exception ex) { tcs.TrySetException(ex); }
             });

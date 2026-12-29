@@ -1,17 +1,25 @@
 using System;
-using System.Diagnostics;
 using System.Linq;
-using System.Security.Principal;
 using System.Threading;
-using System.Threading.Tasks;
 using System.Windows;
 using Cinderella.Core.Services;
+using LauncherKit.Host.Wpf;
 
 namespace Cinderella.Host
 {
     public static class Program
     {
         private static Mutex _singleInstanceMutex;
+
+        private static readonly HostStartupOptions StartupOptions = new()
+        {
+            AppName = "Cinderella",
+            SingleInstanceMutexName = @"Local\Cinderella.SingleInstance",
+            NoElevateEnvVar = "CINDERELLA_NO_ELEVATE",
+            ShouldRequireAdmin = () => ConfigStore.Load().Preferences.RequireAdminOnStartup,
+            LogError = LogHelper.LogError,
+            LogFilePathProvider = () => LauncherPaths.LogFilePath
+        };
 
         [STAThread]
         public static void Main(string[] args)
@@ -21,65 +29,23 @@ namespace Cinderella.Host
                 AppUpdateService.IsUpdating)
                 return;
 
-            AppDomain.CurrentDomain.UnhandledException += (_, e) =>
-            {
-                if (e.ExceptionObject is Exception ex)
-                    LogHelper.LogError(ex, "UnhandledException");
-            };
+            HostStartupGuard.AttachGlobalExceptionHandlers(StartupOptions.LogError);
 
-            TaskScheduler.UnobservedTaskException += (_, e) =>
-            {
-                LogHelper.LogError(e.Exception, "UnobservedTaskException");
-                e.SetObserved();
-            };
-
-            if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19045))
-            {
-                MessageBox.Show(
-                    "Cinderella 需要 Windows 10 22H2（内部版本 19045）或更高版本。",
-                    "系统版本不受支持",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Error);
+            if (!HostStartupGuard.EnsureSupportedWindowsOrNotify(StartupOptions))
                 return;
-            }
 
             LauncherPaths.EnsureBaseDirectories();
 
             var forceElevate = args.Any(a => string.Equals(a, "--elevate", StringComparison.OrdinalIgnoreCase));
-            var noElevate = Environment.GetEnvironmentVariable("CINDERELLA_NO_ELEVATE") == "1";
-            var wantElevate = forceElevate ||
-                              (!Debugger.IsAttached && !noElevate && ConfigStore.Load().Preferences.RequireAdminOnStartup);
+            if (HostStartupGuard.TryElevateIfNeeded(args, StartupOptions))
+                return;
 
-            if (wantElevate && !IsRunningAsAdministrator())
-            {
-                try
-                {
-                    var passthrough = args
-                        .Where(a => !string.Equals(a, "--elevate", StringComparison.OrdinalIgnoreCase))
-                        .Select(QuoteArgument);
-                    Process.Start(new ProcessStartInfo
-                    {
-                        FileName = Environment.ProcessPath!,
-                        Arguments = string.Join(" ", passthrough),
-                        UseShellExecute = true,
-                        Verb = "runas"
-                    });
-                    return;
-                }
-                catch (System.ComponentModel.Win32Exception)
-                {
-                    // Continue non-elevated if UAC cancelled.
-                }
-            }
-
-            _singleInstanceMutex = TryCreateSingleInstance(waitForPrevious: forceElevate);
+            _singleInstanceMutex = HostStartupGuard.AcquireSingleInstance(
+                StartupOptions.SingleInstanceMutexName,
+                waitForPrevious: forceElevate);
             if (_singleInstanceMutex == null)
             {
-                MessageBox.Show(
-                    "Cinderella 已在运行，请勿重复打开。",
-                    "Cinderella",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Information);
+                HostStartupGuard.NotifyAlreadyRunning(StartupOptions.AppName);
                 return;
             }
 
@@ -90,90 +56,27 @@ namespace Cinderella.Host
 
                 var app = new App();
                 var startHidden = args.Any(a => string.Equals(a, "--tray", StringComparison.OrdinalIgnoreCase));
-                var mainWindow = new MainWindow(IsRunningAsAdministrator(), startHidden);
+                var mainWindow = new MainWindow(HostStartupGuard.IsRunningAsAdministrator(), startHidden);
                 app.MainWindow = mainWindow;
                 app.Run(mainWindow);
             }
             catch (Exception ex)
             {
                 LogHelper.LogError(ex, "FatalStartup");
-                MessageBox.Show(
-                    $"Cinderella 启动失败：{ex.Message}\n\n详细信息已写入日志：{LauncherPaths.LogFilePath}",
-                    "Cinderella 启动失败",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Error);
+                HostStartupGuard.NotifyFatalStartup(
+                    StartupOptions.AppName,
+                    ex,
+                    StartupOptions.LogFilePathProvider());
             }
             finally
             {
-                var mutex = Interlocked.Exchange(ref _singleInstanceMutex, null);
-                if (mutex != null)
-                {
-                    try { mutex.Dispose(); } catch { }
-                }
+                HostStartupGuard.ReleaseMutex(ref _singleInstanceMutex);
             }
         }
 
-        public static bool IsRunningAsAdministrator()
-        {
-            using var identity = WindowsIdentity.GetCurrent();
-            return new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
-        }
+        public static bool IsRunningAsAdministrator() => HostStartupGuard.IsRunningAsAdministrator();
 
-        internal static void RelaunchAsAdministrator()
-        {
-            if (IsRunningAsAdministrator()) return;
-            try
-            {
-                Process.Start(new ProcessStartInfo
-                {
-                    FileName = Environment.ProcessPath!,
-                    Arguments = "--elevate",
-                    UseShellExecute = true,
-                    Verb = "runas"
-                });
-            }
-            catch (System.ComponentModel.Win32Exception)
-            {
-                return;
-            }
-
-            var mutex = Interlocked.Exchange(ref _singleInstanceMutex, null);
-            if (mutex != null)
-            {
-                try { mutex.Dispose(); } catch { }
-            }
-            Application.Current?.Shutdown();
-        }
-
-        private static Mutex TryCreateSingleInstance(bool waitForPrevious)
-        {
-            var attempts = waitForPrevious ? 20 : 1;
-            for (var i = 0; i < attempts; i++)
-            {
-                try
-                {
-                    var mutex = new Mutex(false, @"Local\Cinderella.SingleInstance", out var createdNew);
-                    if (createdNew) return mutex;
-                    mutex.Dispose();
-                }
-                catch (UnauthorizedAccessException)
-                {
-                    // An elevated instance can temporarily hold the mutex while handing off.
-                }
-
-                if (i + 1 < attempts)
-                    Thread.Sleep(150);
-            }
-
-            return null;
-        }
-
-        private static string QuoteArgument(string arg)
-        {
-            if (string.IsNullOrEmpty(arg)) return "\"\"";
-            return arg.Contains(' ') || arg.Contains('"')
-                ? $"\"{arg.Replace("\"", "\\\"")}\""
-                : arg;
-        }
+        internal static void RelaunchAsAdministrator() =>
+            HostStartupGuard.RelaunchAsAdministrator(ref _singleInstanceMutex);
     }
 }

@@ -8,6 +8,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Cinderella.Core.Models;
+using LauncherKit.Core.IO;
 
 namespace Cinderella.Core.Services
 {
@@ -539,19 +540,17 @@ namespace Cinderella.Core.Services
             }
 
             var stagingDir = Path.Combine(parentDir, $".stage-{Guid.NewGuid():N}");
-            var backupDir = Path.Combine(parentDir, $".bak-{Guid.NewGuid():N}");
-            var preserveBackup = false;
             try
             {
                 var stageDataDir = Path.Combine(stagingDir, "Data");
                 Directory.CreateDirectory(stageDataDir);
                 foreach (var file in RequiredDataFiles)
-                    CopyFileShared(Path.Combine(liveDataDir, file), Path.Combine(stageDataDir, file));
+                    AtomicFileOps.CopyFileShared(Path.Combine(liveDataDir, file), Path.Combine(stageDataDir, file), writeThrough: true);
                 foreach (var file in OptionalDataFiles)
                 {
                     var src = Path.Combine(liveDataDir, file);
                     if (File.Exists(src))
-                        CopyFileShared(src, Path.Combine(stageDataDir, file));
+                        AtomicFileOps.CopyFileShared(src, Path.Combine(stageDataDir, file), writeThrough: true);
                 }
 
                 var liveUserData = Path.Combine(heSdkDir, "UserData");
@@ -563,7 +562,7 @@ namespace Cinderella.Core.Services
                         var stageUserData = Path.Combine(stagingDir, "UserData");
                         Directory.CreateDirectory(stageUserData);
                         foreach (var u in uFiles)
-                            CopyFileShared(u, Path.Combine(stageUserData, Path.GetFileName(u)));
+                            AtomicFileOps.CopyFileShared(u, Path.Combine(stageUserData, Path.GetFileName(u)), writeThrough: true);
                     }
                 }
 
@@ -575,26 +574,11 @@ namespace Cinderella.Core.Services
                         new UTF8Encoding(false));
                 }
 
-                if (Directory.Exists(destinationDir))
-                    Directory.Move(destinationDir, backupDir);
-                try
-                {
-                    Directory.Move(stagingDir, destinationDir);
-                }
-                catch
-                {
-                    if (Directory.Exists(backupDir) && !Directory.Exists(destinationDir))
-                    {
-                        try { Directory.Move(backupDir, destinationDir); }
-                        catch { preserveBackup = true; }
-                    }
-                    throw;
-                }
+                AtomicFileOps.ReplaceDirectoryAtomic(stagingDir, destinationDir);
             }
             finally
             {
-                TryDeleteDirectory(stagingDir);
-                if (!preserveBackup) TryDeleteDirectory(backupDir);
+                AtomicFileOps.TryDeleteDirectory(stagingDir);
             }
         }
 
@@ -616,12 +600,12 @@ namespace Cinderella.Core.Services
                 var stageData = Path.Combine(stageRoot, "Data");
                 Directory.CreateDirectory(stageData);
                 foreach (var file in RequiredDataFiles)
-                    CopyFileShared(Path.Combine(srcDataDir, file), Path.Combine(stageData, file));
+                    AtomicFileOps.CopyFileShared(Path.Combine(srcDataDir, file), Path.Combine(stageData, file), writeThrough: true);
                 foreach (var file in OptionalDataFiles)
                 {
                     var src = Path.Combine(srcDataDir, file);
                     if (File.Exists(src))
-                        CopyFileShared(src, Path.Combine(stageData, file));
+                        AtomicFileOps.CopyFileShared(src, Path.Combine(stageData, file), writeThrough: true);
                 }
 
                 var hasStagedUserData = false;
@@ -634,7 +618,7 @@ namespace Cinderella.Core.Services
                         var stageUserData = Path.Combine(stageRoot, "UserData");
                         Directory.CreateDirectory(stageUserData);
                         foreach (var u in uFiles)
-                            CopyFileShared(u, Path.Combine(stageUserData, Path.GetFileName(u)));
+                            AtomicFileOps.CopyFileShared(u, Path.Combine(stageUserData, Path.GetFileName(u)), writeThrough: true);
                     }
                 }
 
@@ -685,17 +669,9 @@ namespace Cinderella.Core.Services
             }
             finally
             {
-                TryDeleteDirectory(stageRoot);
-                if (!preserveBackup) TryDeleteDirectory(backupRoot);
+                AtomicFileOps.TryDeleteDirectory(stageRoot);
+                if (!preserveBackup) AtomicFileOps.TryDeleteDirectory(backupRoot);
             }
-        }
-
-        private static void CopyFileShared(string source, string destination)
-        {
-            using var inStream = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            using var outStream = new FileStream(destination, FileMode.Create, FileAccess.Write, FileShare.None, 8192, FileOptions.WriteThrough);
-            inStream.CopyTo(outStream);
-            outStream.Flush(flushToDisk: true);
         }
 
         private static string RequireLiveHeSdkDir(ServerDefinition def)
@@ -757,12 +733,5 @@ namespace Cinderella.Core.Services
             "email" => "邮箱账号",
             _ => string.IsNullOrWhiteSpace(ch) ? "账号" : ch
         };
-
-        private static void TryDeleteDirectory(string dir)
-        {
-            if (!Directory.Exists(dir)) return;
-            try { Directory.Delete(dir, true); }
-            catch { }
-        }
     }
 }
