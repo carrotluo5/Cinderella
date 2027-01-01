@@ -27,7 +27,6 @@ export function AppUpdatePanel() {
   return (
     <KitAppUpdatePanel
       native={isWebView2()}
-      modeBadge={useMirror ? '镜像优先 · GitHub 兜底' : 'GitHub 直连优先'}
       sourceLabel="更新下载源"
       sources={SOURCE_OPTIONS}
       selectedSourceId={useMirror ? 'mirror' : 'direct'}

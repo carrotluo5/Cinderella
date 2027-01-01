@@ -149,25 +149,24 @@ export function AccountManagerModal() {
         />
 
         {/* Single-line live status & utility bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.025] px-3 py-2 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white/[0.03] px-3.5 py-2 text-xs">
           <div className="flex min-w-0 flex-1 items-center gap-2" title={activeTooltip}>
             {accState?.inspectionError ? (
               <span className="truncate text-red-300">{accState.inspectionError}</span>
             ) : activeDet ? (
               <>
-                <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400" />
                 <span className="shrink-0 text-zinc-400">当前登录：</span>
                 <span className="truncate font-medium text-white">
                   {activeDet.nickname || '未读取昵称'}
                 </span>
                 {activeDet.isExpired && (
-                  <span className="shrink-0 rounded bg-red-500/20 px-1.5 py-0.5 text-[10px] leading-none text-red-200">
+                  <span className="shrink-0 rounded bg-red-500/20 px-1.5 py-0.5 text-[11px] leading-none text-red-200">
                     已过期
                   </span>
                 )}
                 {unmatchedCached.length > 0 && (
                   <span
-                    className="shrink-0 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] leading-none text-amber-200"
+                    className="shrink-0 rounded bg-amber-500/15 px-1.5 py-0.5 text-[11px] leading-none text-amber-200"
                     title={cachedTooltip}
                   >
                     +{unmatchedCached.length} 历史缓存
@@ -176,20 +175,16 @@ export function AccountManagerModal() {
               </>
             ) : cachedList.length > 0 ? (
               <>
-                <span className="h-2 w-2 shrink-0 rounded-full bg-zinc-500" />
                 <span className="shrink-0 text-zinc-400">未登录</span>
                 <span
-                  className="shrink-0 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] leading-none text-amber-200"
+                  className="shrink-0 rounded bg-amber-500/15 px-1.5 py-0.5 text-[11px] leading-none text-amber-200"
                   title={cachedTooltip}
                 >
                   {cachedList.length} 条历史缓存
                 </span>
               </>
             ) : (
-              <>
-                <span className="h-2 w-2 shrink-0 rounded-full bg-zinc-500" />
-                <span className="truncate text-zinc-400">当前未登录</span>
-              </>
+              <span className="truncate text-zinc-400">当前未登录</span>
             )}
           </div>
 
@@ -212,7 +207,7 @@ export function AccountManagerModal() {
                 type="button"
                 disabled={busy || Boolean(accState?.isGameRunning) || !activeDet}
                 onClick={() => setConfirmClear(true)}
-                className="flex items-center gap-1 whitespace-nowrap rounded-lg border border-white/12 bg-white/[0.04] px-2.5 py-1 text-[11px] text-zinc-300 transition hover:border-amber-400/40 hover:bg-amber-500/15 hover:text-amber-200 disabled:opacity-40"
+                className="flex items-center gap-1 whitespace-nowrap rounded-lg bg-white/[0.06] px-2.5 py-1 text-[11px] text-zinc-300 transition hover:bg-amber-500/15 hover:text-amber-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] disabled:opacity-40"
                 title="先自动备份再清空缓存，避免游戏内退出注销旧令牌"
               >
                 <Eraser className="h-3 w-3" />
@@ -248,7 +243,7 @@ export function AccountManagerModal() {
               type="button"
               disabled={busy}
               onClick={() => void runAction(() => loadAccounts(server.serverId), '已刷新检测。')}
-              className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/12 bg-white/[0.04] text-zinc-300 transition hover:bg-white/10 hover:text-white disabled:opacity-40"
+              className="flex h-7 w-7 items-center justify-center rounded-lg text-zinc-400 transition hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] disabled:opacity-40"
               title="刷新检测"
             >
               <RefreshCw className="h-3.5 w-3.5" />
@@ -260,7 +255,7 @@ export function AccountManagerModal() {
               onClick={() =>
                 void rpc('servers.openFolder', { serverId: server.serverId, kind: 'hesdk' }).catch(showError)
               }
-              className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/12 bg-white/[0.04] text-zinc-300 transition hover:bg-white/10 hover:text-white disabled:opacity-40"
+              className="flex h-7 w-7 items-center justify-center rounded-lg text-zinc-400 transition hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] disabled:opacity-40"
               title={isBili ? '打开账号缓存目录' : '打开账号目录'}
             >
               <FolderOpen className="h-3.5 w-3.5" />
@@ -269,19 +264,19 @@ export function AccountManagerModal() {
         </div>
 
         {/* Account Slots List */}
-        <div className="flex flex-col gap-2">
-          {!accState || accState.accounts.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-white/12 py-10 text-center text-xs text-zinc-400">
-              暂无账号，在上方添加槽位后点击「记录当前登录」，或直接点「一键保存」。
-            </div>
-          ) : (
-            accState.accounts.map((acc) => {
+        {!accState || accState.accounts.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-white/12 py-10 text-center text-xs text-zinc-400">
+            暂无账号，在上方添加槽位后点击「记录当前登录」，或直接点「一键保存」。
+          </div>
+        ) : (
+          <div className="divide-y divide-white/8 overflow-hidden rounded-xl bg-white/[0.03]">
+            {accState.accounts.map((acc) => {
               const badges: AccountSlotBadge[] = [];
               if (acc.isDefault) badges.push({ label: '默认', tone: 'accent' });
               if (acc.isActiveNow) badges.push({ label: '当前', tone: 'info' });
               badges.push({
                 label: acc.hasSnapshot ? '已备份' : '未备份',
-                tone: acc.hasSnapshot ? 'success' : 'neutral',
+                tone: acc.hasSnapshot ? 'plain' : 'neutral',
               });
 
               const subtitle =
@@ -366,11 +361,11 @@ export function AccountManagerModal() {
                   }}
                 />
               );
-            })
-          )}
-        </div>
+            })}
+          </div>
+        )}
 
-        <p className="text-[11px] text-zinc-500">
+        <p className="text-xs text-zinc-300">
           切号请勿在游戏内点退出登录，先保存再用「清缓存」登录新号。
         </p>
       </div>

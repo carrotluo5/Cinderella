@@ -56,13 +56,16 @@ export function ManageToolsModal() {
   return (
     <ModalShell
       title="管理与排序快捷工具"
-      subtitle="左侧可拖拽排序或拖出移除，右侧可添加快捷网站"
+      subtitle={
+        activeServer
+          ? `${activeServer.displayName} · 左侧拖拽排序或拖出移除，右侧添加快捷网站`
+          : '左侧可拖拽排序或拖出移除，右侧可添加快捷网站'
+      }
       widthClass="w-[840px]"
       onClose={closeModal}
     >
       <ManageToolsModalContent
         nativeHost={isWebView2()}
-        scopeLabel={activeServer ? `当前区服：${activeServer.displayName}` : undefined}
         urlPlaceholder="网址，如 https://gucia-library.pages.dev/"
         activeTools={activeTools}
         builtInTools={builtInTools}

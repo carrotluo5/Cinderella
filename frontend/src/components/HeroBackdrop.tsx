@@ -46,9 +46,9 @@ export function HeroBackdrop({ lowResource }: { lowResource: boolean }) {
                 : 'radial-gradient(circle at 72% 24%, rgba(212, 184, 128, 0.30), transparent 52%), radial-gradient(circle at 18% 82%, rgba(62, 56, 48, 0.48), transparent 56%), linear-gradient(155deg, #141316 0%, #222024 48%, #101116 100%)',
           }}
         >
-          <div className="absolute right-14 top-1/2 -translate-y-1/2 opacity-[0.06]">
-            <div className="font-mono-tech text-[104px] font-black tracking-[0.20em] text-white">
-              {isGlobal ? 'SILVER' : isBili ? 'BILIBILI' : 'CINDERELLA'}
+          <div className="absolute inset-0 flex items-center justify-center px-12 opacity-[0.05]">
+            <div className="whitespace-nowrap font-mono-tech text-[84px] font-medium tracking-[0.22em] text-white">
+              {isGlobal ? 'SILVER PALACE' : isBili ? 'BILIBILI' : 'CINDERELLA'}
             </div>
           </div>
         </div>

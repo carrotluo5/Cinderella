@@ -39,16 +39,15 @@ const TABS: SettingsTabSpec<GlobalSettingsTab>[] = [
 const POST_LAUNCH_OPTIONS: ReadonlyArray<{
   value: PostLaunchAction;
   label: string;
-  description: string;
+  description?: string;
 }> = [
   {
     value: 'keep',
     label: '保持窗口',
-    description: '保留窗口并继续计时',
   },
   {
     value: 'tray',
-    label: '隐藏至托盘',
+    label: '隐藏到托盘',
     description: '隐藏到托盘，退出游戏后恢复',
   },
   {
@@ -78,19 +77,16 @@ const ACCENT_OPTIONS = [
   {
     id: 'server' as const,
     label: '跟随当前区服',
-    description: '按区服自动配色',
     swatch: 'linear-gradient(135deg,#84BDF7,#FB7299,#E8D5A3)',
   },
   {
     id: 'azure' as const,
-    label: '固定厄什栗苍蓝',
-    description: '#84BDF7 苍蓝',
+    label: '厄什栗苍蓝',
     swatch: '#84BDF7',
   },
   {
     id: 'champagne' as const,
-    label: '固定白银香槟金',
-    description: '#E8D5A3 香槟金',
+    label: '白银香槟金',
     swatch: '#E8D5A3',
   },
 ];
@@ -264,7 +260,7 @@ export function GlobalSettingsModal() {
 
       {tab === 'about' && (
         <div className="flex flex-col gap-3.5 text-xs leading-relaxed text-zinc-300">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white/[0.03] px-4 py-3.5">
             <div className="flex min-w-0 items-center gap-3">
               <CinderellaAvatar className="h-11 w-11 shrink-0" />
               <div className="min-w-0">
@@ -273,7 +269,7 @@ export function GlobalSettingsModal() {
                   <span className="rounded-md bg-white/8 px-2 py-0.5 font-mono-tech text-[11px] text-zinc-200">
                     v{appInfo?.version ?? __CINDERELLA_VERSION__}
                   </span>
-                  <span className="rounded-md bg-white/8 px-2 py-0.5 font-mono-tech text-[11px] text-zinc-400">
+                  <span className="rounded-md bg-white/8 px-2 py-0.5 font-mono-tech text-[11px] text-zinc-300">
                     Apache-2.0
                   </span>
                 </div>
@@ -291,7 +287,7 @@ export function GlobalSettingsModal() {
                     url: 'https://github.com/carrotluo5/Cinderella',
                   }).catch(showError)
                 }
-                className="flex items-center gap-1 rounded-lg border border-white/12 bg-white/[0.05] px-2.5 py-1.5 text-xs text-zinc-200 transition hover:bg-white/12"
+                className="flex items-center gap-1 rounded-lg bg-white/[0.06] px-2.5 py-1.5 text-xs text-zinc-200 transition hover:bg-white/12 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
               >
                 <ExternalLink className="h-3.5 w-3.5" />
                 <span>GitHub</span>
@@ -299,7 +295,7 @@ export function GlobalSettingsModal() {
               <button
                 type="button"
                 onClick={() => void rpc('app.openDataFolder').catch(showError)}
-                className="flex items-center gap-1 rounded-lg border border-white/12 bg-white/[0.05] px-2.5 py-1.5 text-xs text-zinc-200 transition hover:bg-white/12"
+                className="flex items-center gap-1 rounded-lg bg-white/[0.06] px-2.5 py-1.5 text-xs text-zinc-200 transition hover:bg-white/12 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
               >
                 <FolderOpen className="h-3.5 w-3.5" />
                 <span>数据目录</span>
@@ -309,7 +305,7 @@ export function GlobalSettingsModal() {
 
           <AppUpdatePanel />
 
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.025] px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white/[0.03] px-4 py-3">
             <div className="font-semibold text-white">致谢</div>
             <div className="flex flex-wrap gap-4">
               <button

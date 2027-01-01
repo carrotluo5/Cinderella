@@ -91,8 +91,14 @@ export function GameSidebar() {
                   <ServerGameIcon alt={server.displayName} />
 
                   <span
-                    className={`absolute -bottom-1 right-0 rounded-full px-1.5 py-px font-mono-tech text-[10px] font-bold leading-none shadow ${
-                      active ? '' : 'bg-[#22232A]/95 text-zinc-200'
+                    className={`absolute -bottom-1 right-0 rounded-full px-1.5 py-px font-mono-tech text-[11px] font-bold leading-none shadow ${
+                      active
+                        ? ''
+                        : server.serverId === 'bilibili'
+                          ? 'bg-[#22232A]/95 text-pink-200'
+                          : server.serverId === 'global'
+                            ? 'bg-[#22232A]/95 text-amber-200'
+                            : 'bg-[#22232A]/95 text-zinc-200'
                     }`}
                     style={
                       active

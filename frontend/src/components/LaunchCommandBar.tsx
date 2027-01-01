@@ -113,19 +113,21 @@ export function LaunchCommandBar() {
       <div className="flex items-center gap-2.5">
         {server.accountSwitchEnabled && (
           <div className="relative flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => openModal('accounts')}
-              title={cachedCount > 0 ? `管理账号快照（发现 ${cachedCount} 个待导入缓存）` : '管理账号快照'}
-              className="hg-glass-btn relative flex h-11 w-11 items-center justify-center rounded-full text-zinc-100 shadow-lg"
-            >
-              <Users className="h-[18px] w-[18px]" />
+            <div className="relative shrink-0">
+              <button
+                type="button"
+                onClick={() => openModal('accounts')}
+                title={cachedCount > 0 ? `管理账号快照（发现 ${cachedCount} 个待导入缓存）` : '管理账号快照'}
+                className="hg-glass-btn relative flex h-11 w-11 items-center justify-center rounded-full text-zinc-100 shadow-lg"
+              >
+                <Users className="h-[18px] w-[18px]" />
+              </button>
               {cachedCount > 0 && (
-                <span className="font-mono-tech absolute right-1 top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-amber-400 px-1 text-[9px] font-bold text-[#14120c]">
+                <span className="pointer-events-none font-mono-tech absolute -right-1 -top-1 z-10 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#2B2316] px-1 text-[11px] font-semibold leading-none text-amber-200 ring-1 ring-amber-400/50">
                   +{cachedCount}
                 </span>
               )}
-            </button>
+            </div>
 
             <div className="relative">
               <button
